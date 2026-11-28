@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="上海2026">
   <meta name="robots" content="noindex, nofollow">
+  <!-- ナイトモード：画面を描く前に夜の色にする（白く光らないように）。設定は app.js の applyTheme と同じ -->
+  <script>try{var t=JSON.parse(localStorage.getItem("sh2026:theme")||'"light"');if(t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.classList.add("night");document.querySelector('meta[name="theme-color"]').setAttribute("content","#0f1115")}}catch(e){}</script>
   <title>上海 2026</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">

@@ -22,6 +22,7 @@
     quiz: store.get("quiz", {}),
     planMode: store.get("planMode", "choose"),
     large: store.get("large", false),
+    theme: store.get("theme", "light"), // 画面の色：light 白／dark 夜／auto スマホに合わせる（2026/11/29）
     custom: store.get("custom", {}),    // 発見から予定に足した候補 { slotId: [findId, ...] }
     dwant: store.get("dwant", {}),      // ディズニーで乗りたい人 { rideId: [memberId, ...] }
     musts: store.get("musts", []),      // 行きたい場所 ["spot:bund", "find:chagee", ...]。最初は空で、4人で選んで入れる
@@ -441,7 +442,7 @@
 
     return {
       title: "ホーム",
-      actions: `<a class="hb sos" href="#/tools/emergency" aria-label="緊急連絡先">SOS</a><button class="hb" data-act="share" aria-label="共有"><i class="ph ph-share-network"></i></button><a class="hb" href="#/tools/settings" aria-label="設定"><i class="ph ph-gear"></i></a>`,
+      actions: `<a class="hb sos" href="#/tools/emergency" aria-label="緊急連絡先">SOS</a><button class="hb" data-act="share" aria-label="共有"><i class="ph ph-share-network"></i></button><button class="hb" data-act="night" aria-label="${isNight() ? "白い画面にする" : "夜の画面にする"}"><i class="ph ph-${isNight() ? "sun" : "moon"}"></i></button><a class="hb" href="#/tools/settings" aria-label="設定"><i class="ph ph-gear"></i></a>`,
       html: `<div class="dash">
         ${alert}
         <div class="db">
@@ -1464,7 +1465,8 @@
     },
     settings: () => ({
       title: "設定",
-      html: `<div class="card"><b>文字の大きさ</b><div class="seg" style="margin:8px 0 0"><button class="${!state.large ? "on" : ""}" data-act="large" data-v="0">ふつう</button><button class="${state.large ? "on" : ""}" data-act="large" data-v="1">大きめ</button></div></div>
+      html: `<div class="card"><b>画面の色</b><div class="tiny" style="margin-top:2px">夜は「夜」にすると、暗い画面でまぶしくありません。「タクシーに見せる」「お店で見せる」の画面は、相手が読みやすいように白のままです</div><div class="seg" style="margin:8px 0 0">${[["light", "白"], ["dark", "夜"], ["auto", "スマホに合わせる"]].map(([v, l]) => `<button class="${state.theme === v ? "on" : ""}" data-act="theme" data-v="${v}" aria-pressed="${state.theme === v}">${l}</button>`).join("")}</div></div>
+      <div class="card"><b>文字の大きさ</b><div class="seg" style="margin:8px 0 0"><button class="${!state.large ? "on" : ""}" data-act="large" data-v="0">ふつう</button><button class="${state.large ? "on" : ""}" data-act="large" data-v="1">大きめ</button></div></div>
       <div class="card"><b>選んだ予定をリセット</b><div style="margin-top:8px"><button class="btn" data-act="reset-sel">すべての選択を消す</button></div></div>
       <div class="card"><b>読んだ印をリセット</b><div class="tiny" style="margin-top:2px">解説・読み物の✓と、発見の「見た」を消します</div><div style="margin-top:8px"><button class="btn" data-act="reset-read">読んだ印を消す</button></div></div>`,
     }),
@@ -1638,6 +1640,8 @@
     }
     else if (a === "dfilter") { dFilter = el.dataset.v; keepRender(); }
     else if (a === "large") { state.large = el.dataset.v === "1"; save("large"); applyLarge(); keepRender(); }
+    else if (a === "theme") { state.theme = el.dataset.v; save("theme"); applyTheme(); keepRender(); }
+    else if (a === "night") { state.theme = isNight() ? "light" : "dark"; save("theme"); applyTheme(); keepRender(); toast(isNight() ? "夜の画面にしました" : "白い画面にしました"); }
     else if (a === "reset-read") { if (confirm("読んだ印をすべて消しますか？")) { state.read = {}; save("read"); state.last = null; save("last"); toast("消しました"); keepRender(); } }
     else if (a === "reset-sel") { if (confirm("選んだ予定をすべて消しますか？")) { state.sel = {}; save("sel"); toast("リセットしました"); } }
   });
@@ -1645,11 +1649,25 @@
 
   function keepRender() { const y = scrollY; render(); window.scrollTo(0, y); }
   function applyLarge() { document.documentElement.classList.toggle("large", !!state.large); }
+  // ナイトモード（2026/11/29）：<html> に .night をつける。「スマホに合わせる」のときは、スマホの設定が変わったらすぐに切りかえる
+  const darkMQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function isNight() { return state.theme === "dark" || (state.theme === "auto" && !!(darkMQ && darkMQ.matches)); }
+  function applyTheme() {
+    const n = isNight();
+    document.documentElement.classList.toggle("night", n);
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute("content", n ? "#0f1115" : "#1f3350");
+  }
+  if (darkMQ) {
+    const onScheme = () => { if (state.theme === "auto") { applyTheme(); keepRender(); } };
+    if (darkMQ.addEventListener) darkMQ.addEventListener("change", onScheme); else if (darkMQ.addListener) darkMQ.addListener(onScheme);
+  }
 
   // iPhone の Safari は、これがないと「押したとき」の見た目（:active）が出ない
   document.addEventListener("touchstart", () => {}, { passive: true });
   window.addEventListener("hashchange", render);
   applyLarge();
+  applyTheme();
   render();
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
