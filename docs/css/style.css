@@ -7,7 +7,7 @@
   --card: #ffffff;
   --ink: #1c2230;
   --sub: #5a6273;
-  --faint: #9aa0ad;
+  --faint: #6b7280;                     /* うすい文字（2026/11/29 に #9aa0ad から濃く。白の上で読みやすさの基準 4.5 以上） */
   --line: #e7e9f0;
   --red: #b5332a;
   --red-soft: #ffe6e3;
@@ -881,7 +881,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, input:focu
 .rr-prog em { font-style: normal; font-family: var(--num); font-size: .7rem; color: var(--sub); }
 .seg-full { display: flex; width: 100%; }
 .seg-full a { flex: 1; text-align: center; }
-.seg a small { margin-left: 2px; font-family: var(--num); font-weight: 500; color: var(--faint); }
+.seg a small { margin-left: 2px; font-family: var(--num); font-weight: 500; color: var(--sub); }
 
 /* 予定：時間帯をタップして選ぶ */
 .slot-link { display: block; color: inherit; }
@@ -1446,7 +1446,8 @@ button.db-btn { width: 100%; border: 0; text-align: left; cursor: pointer; }
 .app-words .aw { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 12px; font-size: .9rem; line-height: 1.55; }
 .app-words .aw + .aw { border-top: 1px solid var(--line); }
 .app-words .aw .en-ui { justify-self: start; white-space: normal; }
-.app-words .aw.off, .app-words .aw.off .en-ui { color: var(--faint); }
+.app-words .aw.off { color: var(--faint); }
+.app-words .aw.off .en-ui { color: var(--sub); }
 .app-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 14px; border: 1px solid var(--line2); border-radius: 12px; background: var(--surf-low); }
 .app-tabs .at { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 2px 9px; text-align: center; }
 .app-tabs .at + .at { border-left: 1px solid var(--line2); }
@@ -1490,7 +1491,7 @@ html.night {
 /* 見せる全画面は白のまま（変数を昼の色にもどす） */
 html.night .show {
   color-scheme: light; background: #fff; color: #1c2230;
-  --paper: #f8f9ff; --card: #fff; --ink: #1c2230; --sub: #5a6273; --faint: #9aa0ad; --sub2: #5d3f40; --navy: #2d3137;
+  --paper: #f8f9ff; --card: #fff; --ink: #1c2230; --sub: #5a6273; --faint: #6b7280; --sub2: #5d3f40; --navy: #2d3137;
   --line: #e6e8f0; --line2: #e1e4ec; --edge: #d3d7e1;
   --red: #ba0035; --red-soft: #ffdada; --pri: #ba0035; --pri-soft: #ffdada; --pri-ink: #40000c; --pri-deep: #920027;
   --surf: #ebeef6; --surf-low: #f1f3fc; --surf-high: #e5e8f0; --jade: #006d33; --gold: #894d00;
