@@ -1460,11 +1460,3 @@ button.db-btn { width: 100%; border: 0; text-align: left; cursor: pointer; }
 .dz-more.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dz-more.three a { flex-direction: column; gap: 1px; padding: 4px 2px; font-size: .74rem; line-height: 1.25; text-align: center; }
 .dz-more.three .ph { font-size: 17px; }
-/* 済んだこと・決まったことの印（アプリの使い方。2026/11/29）：押せないので平ら。翡翠の淡い面 */
-.app-done { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 11px 12px; border-radius: 12px; background: var(--jade-soft); color: var(--jade); font-size: .92rem; line-height: 1.75; }
-.app-done .ph { flex: 0 0 auto; margin-top: 4px; font-size: 18px; }
-/* データで【済】と書いた準備の項目：どのスマホでも済み。押しても変わらないので、押したときの色も出さない。
-   「買わないことにした」のような決まったことも入るので、線では消さず、うすい色だけにする */
-.mission.fixed { cursor: default; }
-.mission.fixed:active { background: none; }
-.mission.fixed span { text-decoration: none; color: var(--sub); }

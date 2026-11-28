@@ -33,18 +33,16 @@
 
   /* チェックリストの項目は、順番ではなく文章で覚える（項目を足してもチェックがずれない） */
   const ckey = (list, text) => { let h = 5381; for (const ch of text) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return `${list}#${h.toString(36)}`; };
-  // データで【済】と書いた項目は、どのスマホでも済み（4人で決まったこと・終わったこと。押しても変わらない。2026/11/29）
-  const fixedDone = (text) => /^【済】/.test(text);
-  const isChecked = (list, text) => fixedDone(text) || !!state.checks[ckey(list, text)];
-  const missionHtml = (k, t) => (fixedDone(t)
-    ? `<div class="mission on fixed"><span class="check"></span><span>${esc(t)}</span></div>`
-    : `<div class="mission ${state.checks[k] ? "on" : ""}" data-act="check" data-key="${k}"><span class="check"></span><span>${esc(t)}</span></div>`);
+  // 済んだ項目は載せない（2026/11/29 りゅうさんの希望）。終わった項目はデータから消す
+  const isChecked = (list, text) => !!state.checks[ckey(list, text)];
+  const missionHtml = (k, t) => `<div class="mission ${state.checks[k] ? "on" : ""}" data-act="check" data-key="${k}"><span class="check"></span><span>${esc(t)}</span></div>`;
   // 文章を直した項目は、前の文章でつけたチェックを引きつぐ [リスト, 前の文章, 今の文章]
   [["disney", "【前日まで】このページの「乗りたい」を4人で決める", "【前日まで】乗り物の「乗りたい」を4人で決める"],
-    // 2026/11/29：ディズニーのチケット・アプリ・プレミアアクセス・早享卡の項目は【済】にした（どのスマホでも済みになるので、引きつぎはいらない）
     ["disney", "【前日まで】出発の時刻を決める（早享卡ありなら6:15ごろ、なしなら6:45ごろ）", "【前日まで】出発の時刻を決める（早享卡ありなら6:00〜6:15ごろ、なしなら6:45ごろ）"],
     // 2026/11/29：早享卡は買わないことになった（上の行のあとに、つづけて引きつぐ）
     ["disney", "【前日まで】出発の時刻を決める（早享卡ありなら6:00〜6:15ごろ、なしなら6:45ごろ）", "【前日まで】出発の時刻を決める（6:45ごろの予定）"],
+    // 2026/11/29：ディズニーのアプリは4人とも入れてログインしたので、この項目から外した
+    ["prep", "【前日まで】高徳地図・DiDi・ディズニー公式アプリを入れてログイン", "【前日まで】高徳地図・DiDiを入れてログイン"],
   ].forEach(([l, a, b]) => {
     const o = ckey(l, a), n = ckey(l, b);
     if (state.checks[o] && !state.checks[n]) { state.checks[n] = state.checks[o]; save("checks"); }
@@ -668,11 +666,10 @@
   ];
   let dFilter = "all";
   // 準備：「準備・持ち物」のディズニーの項目（チェックは共通）＋ディズニーだけの項目
-  // 【済】の項目（どのスマホでも済み）は下にまとめる
   const dPrep = () => [
-    ...CHECKLISTS.prep.items.filter((t) => /ディズニー/.test(t)).map((t) => ({ t, k: ckey("prep", t), fixed: fixedDone(t) })),
-    ...DISNEY.prep.map((t) => ({ t, k: ckey("disney", t), fixed: fixedDone(t) })),
-  ].sort((a, b) => a.fixed - b.fixed);
+    ...CHECKLISTS.prep.items.filter((t) => /ディズニー/.test(t)).map((t) => ({ t, k: ckey("prep", t) })),
+    ...DISNEY.prep.map((t) => ({ t, k: ckey("disney", t) })),
+  ];
   // みんなの乗りたい：乗りたい人の組み合わせごとにまとめる（別行動の作戦に使う）
   function dGroups() {
     const order = TRIP.members.map((m) => m.id); const groups = new Map();
@@ -711,7 +708,7 @@
     const sh = shParts(now());
     const tGo = TAXI.find((t) => t.id === "disney"), tBack = TAXI.find((t) => t.id === "hotel");
     const taxiData = taxiAttrs;
-    const prep = dPrep(), left = prep.filter((x) => !(x.fixed || state.checks[x.k]));
+    const prep = dPrep(), left = prep.filter((x) => !state.checks[x.k]);
     const groups = dGroups();
     const di = PLAN.findIndex((d) => d.date === D.date), pd = PLAN[di];
 
@@ -751,10 +748,10 @@
     const nav = pagerHtml(i > 0 ? { href: `#/disney/${D_MENU[i - 1].id}`, title: D_MENU[i - 1].title } : null, i < D_MENU.length - 1 ? { href: `#/disney/${D_MENU[i + 1].id}`, title: D_MENU[i + 1].title } : null, { href: "#/disney", title: "ディズニーのメニューへ" });
     let body = "";
     if (sub === "prep") {
-      const prep = dPrep(), done = prep.filter((x) => x.fixed || state.checks[x.k]).length;
+      const prep = dPrep(), done = prep.filter((x) => state.checks[x.k]).length;
       body = `<div class="prog"><div class="prog-top"><span>済み <b>${done}</b> / ${prep.length}</span></div><span class="bar"><i style="width:${Math.round((done / prep.length) * 100)}%;background:var(--k-park)"></i></span></div>
         <div class="card">${prep.map((x) => missionHtml(x.k, x.t)).join("")}</div>
-        <p class="tiny">チケット・アプリの項目は、ツールの「準備・持ち物」と同じものです。どちらでチェックしても両方に反映されます。【済】の項目は、4人のどのスマホでも済みになっています。</p>
+        <p class="tiny">パスポート番号の項目は、ツールの「準備・持ち物」と同じものです。どちらでチェックしても両方に反映されます。</p>
         <a class="cta alt" href="#/disney/app"><i class="ph ph-device-mobile"></i><span><b>公式アプリの使い方</b><br>英語のボタンを日本語で。待ち時間・地図・ショー・スタンバイパス</span><i class="ph ph-caret-right"></i></a>`;
     } else if (sub === "rides") {
       const FILTERS = [["all", "すべて"], ["1", "おだやか"], ["2", "ほどよい"], ["3", "スリル"], ["in", "屋内"]];
@@ -840,7 +837,6 @@
     if (t === "tabs") return `<div class="app-tabs">${v.map(([en, ic, ja]) => `<div class="at"><i class="ph ph-${ic}"></i><b lang="en">${esc(en)}</b><small>${esc(ja).replace(/\n/g, "<br>")}</small></div>`).join("")}</div>`;
     if (t === "tip") return `<div class="dz-tip">${appText(v)}</div>`;
     if (t === "warn") return `<div class="app-warn"><i class="ph ph-warning-circle"></i><span>${appText(v)}</span></div>`;
-    if (t === "done") return `<div class="app-done"><i class="ph ph-check-circle"></i><span>${appText(v)}</span></div>`;
     return "";
   };
   // 検索用の文字（印を外す）

@@ -101,7 +101,7 @@ const FINDS = [
     fits: ["local", "food"], stay: "朝の1〜2時間", walk: 2, budget: 0, best: "朝", indoor: false,
     who: ["普通の人の暮らしを見るのが好きな人", "早起きが苦にならない人"] },
   { id: "disney-guide", link: "#/article/disneyguide", cat: "sight", badges: ["hot", "dec"], name: "上海ディズニー攻略ガイド", zh: "上海迪士尼 攻略", big: "攻略", lat: null, lng: null,
-    catch: "早享卡・回る順番・4人の1日プラン・冬の食べ物・帰り方まで。12/11を最高の1日にするための作戦。",
+    catch: "回る順番・4人の1日プラン・冬の食べ物・帰り方まで。12/11を最高の1日にするための作戦。",
     fits: ["photo", "night", "food", "ride"], stay: "読むのに15分", walk: 1, budget: 0, best: "出発前に4人で", indoor: true,
     who: ["ディズニーを1日で効率よく回りたい人", "みさん・ちゃあと一緒に無理なく楽しみたい人"] },
   { id: "disney", link: "#/spot/disney", cat: "sight", badges: ["dec"], name: "上海ディズニー（冬のフロスティバル）", zh: "上海迪士尼乐园", big: "迪士尼", lat: 31.14625, lng: 121.65628,
