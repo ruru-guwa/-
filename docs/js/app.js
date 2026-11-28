@@ -34,7 +34,13 @@
   /* チェックリストの項目は、順番ではなく文章で覚える（項目を足してもチェックがずれない） */
   const ckey = (list, text) => { let h = 5381; for (const ch of text) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return `${list}#${h.toString(36)}`; };
   // 文章を直した項目は、前の文章でつけたチェックを引きつぐ [リスト, 前の文章, 今の文章]
-  [["disney", "【前日まで】このページの「乗りたい」を4人で決める", "【前日まで】乗り物の「乗りたい」を4人で決める"]].forEach(([l, a, b]) => {
+  [["disney", "【前日まで】このページの「乗りたい」を4人で決める", "【前日まで】乗り物の「乗りたい」を4人で決める"],
+    // 2026/11/29：公式の決まりに合わせて直した（シニア券は60歳以上・早享卡は9日前から・アプリの結びつけは早享卡の前に）
+    ["prep", "【12/1まで】ディズニーのチケットを買う（10日以上前だと割引・65歳以上も割引）", "【12/1まで】ディズニーのチケットを買う（10日以上前だと割引・60歳以上はシニア券）"],
+    ["prep", "【12/4から】ディズニーの「早享卡（開園1時間前に入れる券）」を買うか決める（入園日の1週間前から・枚数限定）", "【12/2から】ディズニーの「早享卡（開園1時間前に入れる券）」を買うか決める（入園日の9日前から・枚数限定・ズートピアは対象外）"],
+    ["prep", "【前日まで】ディズニー公式アプリを4人分登録し、チケットを結びつける", "【12/2まで】ディズニー公式アプリのアカウントを作り、4人分のチケットを結びつける（りゅうのアプリにまとめる。早享卡を買うのに要る）"],
+    ["disney", "【前日まで】出発の時刻を決める（早享卡ありなら6:15ごろ、なしなら6:45ごろ）", "【前日まで】出発の時刻を決める（早享卡ありなら6:00〜6:15ごろ、なしなら6:45ごろ）"],
+  ].forEach(([l, a, b]) => {
     const o = ckey(l, a), n = ckey(l, b);
     if (state.checks[o] && !state.checks[n]) { state.checks[n] = state.checks[o]; save("checks"); }
   });
@@ -691,6 +697,7 @@
   PAGES.disney = (args, q) => {
     const D = DISNEY, sub = args[0];
     if (sub === "ride") return disneyRide(args[1]);
+    if (sub === "app") return disneyApp(args[1]);
     if (sub && D_MENU.some((m) => m.id === sub)) return disneySub(sub, q);
 
     /* 入口はホームと同じ「スクロールなしの1画面」（2026/11/26「ごちゃごちゃして見にくい」）。上から
@@ -726,7 +733,7 @@
         </div>
         <div class="dz-info"><span class="dz-info-ic"><i class="ph ph-castle-turret"></i></span><span class="dz-info-t"><b>上海ディズニーランド</b><small><span class="dz-date">${pd ? `${pd.label}（${pd.dow}）` : ""}</span>${esc(D.hoursShort)}</small></span>${pd ? `<a class="dz-info-go" href="#/plan/${di}">予定<i class="ph ph-caret-right"></i></a>` : ""}</div>
         <div class="dt">${tiles}</div>
-        <div class="dz-more"><a href="#/article/disneyguide"><i class="ph ph-book-open-text"></i>攻略ガイド</a><a href="#/spot/disney"><i class="ph ph-castle-turret"></i>ディズニーの解説</a></div>
+        <div class="dz-more three"><a href="#/article/disneyguide"><i class="ph ph-book-open-text"></i>攻略ガイド</a><a href="#/disney/app"><i class="ph ph-device-mobile"></i>アプリの使い方</a><a href="#/spot/disney"><i class="ph ph-castle-turret"></i>ディズニーの解説</a></div>
       </div>`,
     };
   };
@@ -741,7 +748,8 @@
       const prep = dPrep(), done = prep.filter((x) => state.checks[x.k]).length;
       body = `<div class="prog"><div class="prog-top"><span>済み <b>${done}</b> / ${prep.length}</span></div><span class="bar"><i style="width:${Math.round((done / prep.length) * 100)}%;background:var(--k-park)"></i></span></div>
         <div class="card">${prep.map((x) => `<div class="mission ${state.checks[x.k] ? "on" : ""}" data-act="check" data-key="${x.k}"><span class="check"></span><span>${esc(x.t)}</span></div>`).join("")}</div>
-        <p class="tiny">チケット・アプリ・早享卡の項目は、ツールの「準備・持ち物」と同じものです。どちらでチェックしても両方に反映されます。</p>`;
+        <p class="tiny">チケット・アプリ・早享卡の項目は、ツールの「準備・持ち物」と同じものです。どちらでチェックしても両方に反映されます。</p>
+        <a class="cta alt" href="#/disney/app"><i class="ph ph-device-mobile"></i><span><b>公式アプリの使い方</b><br>英語のボタンを日本語で。登録・チケットの結びつけ・早享卡</span><i class="ph ph-caret-right"></i></a>`;
     } else if (sub === "rides") {
       const FILTERS = [["all", "すべて"], ["1", "おだやか"], ["2", "ほどよい"], ["3", "スリル"], ["in", "屋内"]];
       const shown = D.rides.filter((r) => dFilter === "all" || (dFilter === "in" ? r.indoor === true : String(r.level) === dFilter));
@@ -761,7 +769,7 @@
       const o = q.get("o");
       body = `<div class="card acc-list">${D.shows.map((s) => accHtml(`<span class="acc-t"><span class="dz-tag ${D_TAG[s.tag] || ""}">${esc(s.tag)}</span><b>${esc(s.name)}</b><small>${esc(s.when)}</small></span>`,
         `<p>${esc(s.text)}</p>${s.place ? `<div class="dz-when"><i class="ph ph-map-pin"></i><span>${esc(s.place)}</span></div>` : ""}${s.tip ? `<div class="dz-tip">${esc(s.tip)}</div>` : ""}`, o === s.id)).join("")}</div>
-        <p class="tiny">タップすると説明が開きます。上演の時刻と休止は日によって変わるので、当日の朝に公式アプリで確認してください。</p>`;
+        <p class="tiny">タップすると説明が開きます。上演の時刻と休止は日によって変わるので、当日の朝に公式アプリで確認してください（<a href="#/disney/app/shows">アプリでの見方</a>）。</p>`;
     } else if (sub === "plan") {
       // 時刻＋線でつながった点の時間割（濃い色のブロックは並べない）。当日は「いま」の行に印
       const sh = shParts(now());
@@ -807,6 +815,56 @@
         ${wantBtns(r)}
       </article>
       ${pagerHtml(near(i - 1), near(i + 1), { href: "#/disney/rides", title: "乗り物の一覧へ" })}`,
+    };
+  }
+
+  /* ---------------- 公式アプリの使い方（#/disney/app。2026/11/29 りゅうさんの希望） ----------------
+     目次 → 1ページずつ（読んだら✓。キーは d:app:id）。中身は disney.js の DISNEY.app。
+     アプリに出る英語は [Map] → 枠つきの英語（.en-ui）。このしおりでは押せないので平ら */
+  const appText = (s) => esc(s)
+    .replace(/\[\[(\w+):([^|\]]+)\|([^\]]+)\]\]/g, (_, t, id, label) => `<a class="wl" href="#/${t}/${id}">${label}</a>`)
+    .replace(/\[([^[\]]+)\]/g, `<span class="en-ui" lang="en">$1</span>`)
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  const appBlock = ([t, v]) => {
+    if (t === "p") return `<p class="app-p">${appText(v)}</p>`;
+    if (t === "h") return `<div class="label-s">${appText(v)}</div>`;
+    if (t === "ol") return `<ol class="app-steps">${v.map((x) => `<li>${appText(x)}</li>`).join("")}</ol>`;
+    if (t === "ul") return `<ul class="app-points">${v.map((x) => `<li>${appText(x)}</li>`).join("")}</ul>`;
+    if (t === "rows") return `<div class="app-words">${v.map(([en, ja, off]) => `<div class="aw${off ? " off" : ""}"><span class="en-ui" lang="en">${esc(en)}</span><span>${esc(ja)}</span></div>`).join("")}</div>`;
+    if (t === "tabs") return `<div class="app-tabs">${v.map(([en, ic, ja]) => `<div class="at"><i class="ph ph-${ic}"></i><b lang="en">${esc(en)}</b><small>${esc(ja).replace(/\n/g, "<br>")}</small></div>`).join("")}</div>`;
+    if (t === "tip") return `<div class="dz-tip">${appText(v)}</div>`;
+    if (t === "warn") return `<div class="app-warn"><i class="ph ph-warning-circle"></i><span>${appText(v)}</span></div>`;
+    return "";
+  };
+  // 検索用の文字（印を外す）
+  const appPlain = (c) => c.body.map(([, v]) => (Array.isArray(v) ? v.flat().join(" ") : v)).join(" ").replace(/\[\[\w+:[^|\]]+\|([^\]]+)\]\]/g, "$1").replace(/[[\]*]/g, "");
+  function disneyApp(id) {
+    const A = DISNEY.app, ch = A.chapters, hub = "#/disney/app";
+    const go = (j) => ch[j] && { href: `${hub}/${ch[j].id}`, title: ch[j].title };
+    if (id != null) {
+      const i = ch.findIndex((c) => c.id === id);
+      if (i < 0) return notFound;
+      const c = ch[i];
+      markRead(`d:app:${c.id}`);
+      return {
+        title: "ディズニー",
+        html: `${crumb(hub, "アプリの使い方", `${i + 1} / ${ch.length}`)}<h2 class="sub-h">${esc(c.title)}</h2>
+          <div class="app-ch">${c.body.map(appBlock).join("")}</div>
+          ${c.src ? `<p class="foot-note">出典：${esc(c.src)}</p>` : ""}
+          ${pagerHtml(go(i - 1), go(i + 1), { href: hub, title: "アプリの使い方の目次へ" })}`,
+      };
+    }
+    // 目次：「まず／日本にいるうちに／当日／困ったら」に分けて並べる。番号は通し
+    const done = ch.filter((c) => isRead(`d:app:${c.id}`)).length;
+    const ni = ch.findIndex((c) => !isRead(`d:app:${c.id}`));
+    const groups = [...new Set(ch.map((c) => c.group))];
+    return {
+      title: "ディズニー",
+      html: `${crumb("#/disney", "ディズニー")}
+        ${pageHead({ color: "rose", icon: "device-mobile", kicker: "ディズニーの公式アプリ", title: "アプリの使い方", sub: "英語のボタンを、日本語で", lead: "公式アプリは英語と中国語だけ。入れ方から、当日の待ち時間・スタンバイパス・プレミアアクセスまで、アプリに出る英語をそのまま書いて説明する。" })}
+        ${progressHtml({ done, total: ch.length }, ni >= 0 ? { href: `${hub}/${ch[ni].id}`, title: `${ni + 1}. ${ch[ni].title}` } : null)}
+        ${groups.map((g) => `<div class="label-s">${esc(g)}</div><div class="card menu">${ch.map((c, k) => (c.group === g ? mrow({ href: `${hub}/${c.id}`, n: k + 1, title: c.title, sub: c.sub, read: isRead(`d:app:${c.id}`) }) : "")).join("")}</div>`).join("")}
+        <p class="foot-note">${esc(A.checked)}</p>`,
     };
   }
 
@@ -1022,6 +1080,7 @@
     Object.entries(TERMS).forEach(([id, t]) => items.push({ type: "用語", cls: "gray", href: `#/term/${id}`, title: t.name, sub: strip(t.html).slice(0, 60) + "…", text: t.name + " " + t.read + " " + strip(t.html), facets: ["学ぶ", "歴史"] }));
     DISNEY.rides.forEach((r) => items.push({ type: "ディズニー", cls: "rose", href: `#/disney/ride/${r.id}`, title: r.name, sub: r.text, text: [r.name, r.zh, r.text, r.look, r.note, r.tip || "", "ディズニー 乗り物 アトラクション"].join(" "), facets: ["ディズニー"] }));
     DISNEY.shows.forEach((s) => items.push({ type: "ディズニー", cls: "rose", href: `#/disney/shows?o=${s.id}`, title: s.name, sub: s.text, text: [s.name, s.zh, s.text, s.place, s.when, "ディズニー ショー パレード"].join(" "), facets: ["ディズニー"] }));
+    DISNEY.app.chapters.forEach((c) => items.push({ type: "ディズニー", cls: "rose", href: `#/disney/app/${c.id}`, title: `アプリの使い方：${c.title}`, sub: c.sub, text: [c.title, c.sub, appPlain(c), "ディズニー 公式アプリ アプリ 使い方 英語"].join(" "), facets: ["ディズニー"] }));
     allOptions().forEach((o) => items.push({ type: "予定の候補", cls: "jade", href: `#/plan/${o.dayIndex}/${o.slot.id}`, title: o.title, sub: `${o.day.label} ${o.slot.title}・${o.why || ""}`, text: [o.title, o.why, o.look, o.move].join(" "), facets: o.tags || [] }));
     [["タクシーに見せる", "#/tools/taxi", "行き先を中国語で大きく表示"], ["お店で見せる", "#/tools/phrase", "パクチー抜き・八角抜き 不要香菜"], ["為替の計算", "#/tools/rate", "人民元 円 換算"], ["緊急連絡先", "#/tools/emergency", "警察 救急 総領事館"], ["持ち物・準備チェック", "#/tools/check", "持ち物 準備 Alipay eSIM"]]
       .forEach(([t, h, x]) => items.push({ type: "ツール", cls: "gray", href: h, title: t, sub: x, text: t + " " + x, facets: [] }));

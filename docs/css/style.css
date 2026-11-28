@@ -1426,3 +1426,37 @@ button.db-btn { width: 100%; border: 0; text-align: left; cursor: pointer; }
 /* 4日間の予定の名前は1行で（「ディズニー」が「ディズニ／ー」と折れないように。2026/11/27）
    背の高い画面で文字を大きくした分、画面の横幅（vw）でも上限をかける。vw は「文字を大きく」の設定でも大きくならない */
 .dd-day b { white-space: nowrap; font-size: min(clamp(.84rem, 1.95svh, .95rem), 3.75vw); }
+
+/* ===== ディズニーの公式アプリの使い方（#/disney/app。2026/11/29） =====
+   アプリに出る英語は .en-ui（英字の Outfit・うすい灰色の面・枠）。このしおりでは押せないので、影なしの平ら。
+   手順・箇条書き・英語の早見表・下のボタンの図も、押せない説明なので平ら（うすい枠線だけ） */
+.en-ui { padding: 0 .36em; margin: 0 .08em; border: 1px solid var(--line2); border-radius: 6px; background: var(--surf-low); color: var(--ink); font-family: var(--num); font-weight: 600; font-size: .9em; white-space: nowrap; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.app-ch { margin-top: 2px; }
+.app-ch > .label-s:first-child { margin-top: 8px; }
+.app-p { margin: 0 2px 12px; line-height: 1.85; }
+.app-steps { list-style: none; counter-reset: st; margin: 0 0 12px; padding: 2px 14px; border: 1px solid var(--line2); border-radius: 12px; background: #fff; }
+.app-steps li { counter-increment: st; position: relative; padding: 12px 0 12px 36px; line-height: 1.8; }
+.app-steps li + li { border-top: 1px solid var(--line); }
+.app-steps li::before { content: counter(st); position: absolute; left: 0; top: 13px; width: 25px; height: 25px; border-radius: 50%; background: var(--pri-soft); color: var(--pri-ink); font-family: var(--num); font-weight: 700; font-size: .82rem; line-height: 25px; text-align: center; }
+.app-points { margin: 0 0 12px; padding: 4px 14px 4px 32px; border: 1px solid var(--line2); border-radius: 12px; background: #fff; line-height: 1.8; }
+.app-points li { padding: 7px 0; }
+.app-points li + li { border-top: 1px solid var(--line); }
+.app-points li::marker { color: var(--pri); }
+.app-words { margin: 0 0 12px; border: 1px solid var(--line2); border-radius: 12px; background: #fff; overflow: hidden; }
+.app-words .aw { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 12px; font-size: .9rem; line-height: 1.55; }
+.app-words .aw + .aw { border-top: 1px solid var(--line); }
+.app-words .aw .en-ui { justify-self: start; white-space: normal; }
+.app-words .aw.off, .app-words .aw.off .en-ui { color: var(--faint); }
+.app-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 14px; border: 1px solid var(--line2); border-radius: 12px; background: var(--surf-low); }
+.app-tabs .at { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 2px 9px; text-align: center; }
+.app-tabs .at + .at { border-left: 1px solid var(--line2); }
+.app-tabs .ph { font-size: 22px; color: var(--sub); }
+.app-tabs b { font-family: var(--num); font-size: .84rem; }
+.app-tabs small { font-size: .66rem; color: var(--sub); line-height: 1.35; }
+.app-warn { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 11px 12px; border-radius: 12px; background: var(--pri-soft); color: var(--pri-ink); font-size: .92rem; line-height: 1.75; }
+.app-warn .ph { flex: 0 0 auto; margin-top: 4px; font-size: 18px; color: var(--pri); }
+.app-ch .dz-tip { margin: 0 0 12px; padding: 10px 12px; font-size: .86rem; line-height: 1.75; }
+/* ディズニーの入口のいちばん下：攻略ガイド・アプリの使い方・ディズニーの解説の3つ（アイコンを上にして横に収める） */
+.dz-more.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dz-more.three a { flex-direction: column; gap: 1px; padding: 4px 2px; font-size: .74rem; line-height: 1.25; text-align: center; }
+.dz-more.three .ph { font-size: 17px; }
