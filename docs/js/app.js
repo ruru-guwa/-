@@ -1052,7 +1052,7 @@
       ${pageHead({ color: c.color || "navy", icon: c.icon, kicker: c.label, title: f.name, lead: f.catch })}
       <div class="fc-badges" style="margin:14px 0 2px">${badgesOf(f).map(badgeHtml).join("")}</div>
       <div class="actions">
-        <button class="action" data-act="show-taxi" data-zh="${esc(zhMain)}" data-addr="" data-ja="${esc(f.name)}"><i class="ph ph-taxi"></i> タクシーに見せる</button>
+        <button class="action" data-act="show-taxi" data-zh="${esc(zhMain)}" data-addr="${esc(f.addr || "")}" data-ja="${esc(f.name)}"><i class="ph ph-taxi"></i> タクシーに見せる</button>
         <a class="action" href="${amap}" target="_blank" rel="noopener"><i class="ph ph-map-trifold"></i> 高徳地図</a>
         ${apple ? `<a class="action" href="${apple}" target="_blank" rel="noopener"><i class="ph ph-map-pin"></i> Appleマップ</a>` : ""}
         ${hasPos(f) ? `<a class="action" href="#/map?focus=f:${f.id}"><i class="ph ph-map-pin-line"></i> 位置関係</a>` : ""}
