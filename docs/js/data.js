@@ -302,7 +302,7 @@ const SPOTS = {
 </ul>` },
 
       { h: "食べる：小籠包", html: `
-<p>豫園といえば[[term:xiaolongbao|小籠包]]。九曲橋のすぐそばの<b>南翔饅頭店</b>は、1900年ごろ創業の老舗。</p>
+<p>豫園といえば[[term:xiaolongbao|小籠包]]。九曲橋のすぐそばの[[find:nanxiang|南翔饅頭店]]は、1900年創業の老舗。朝10時半より前なら、混雑を避けられる（ミシュランガイド）。</p>
 <ul>
 <li>1階の持ち帰りの窓口は長い行列。<b>2階・3階の店内席</b>は値段が上がるが、座って落ち着いて食べられる。</li>
 <li>小籠包にはパクチー・八角はふつう使われない。<b>安心して食べられる料理</b>のひとつ。</li>
@@ -2363,7 +2363,7 @@ const PLAN = [
         ] },
       { id: "d2-lunch", type: "choice", time: "11:00", end: "12:30", title: "昼食",
         options: [
-          { id: "nanxiang", title: "南翔饅頭店の小籠包", spot: "yuyuan", dur: "約1時間", why: "豫園の名物。1900年ごろ創業の老舗", look: "2・3階の店内席が落ち着いて食べられる", move: "豫園の九曲橋のそば", tags: ["食べる"], lat: 31.2288, lng: 121.488 },
+          { id: "nanxiang", title: "南翔饅頭店の小籠包", spot: "yuyuan", find: "nanxiang", dur: "約1時間", why: "豫園の名物。1900年創業の老舗", look: "2・3階の店内席が落ち着いて食べられる。朝10時半より前はすいている", move: "豫園の九曲橋のそば", tags: ["食べる"], lat: 31.2285, lng: 121.4871 },
           { id: "d2-shanghai", title: "老舗の上海料理", find: "benbang", dur: "約1.5時間", why: "本格的な上海の家庭料理・宴会料理を", look: "", move: "豫園〜外灘エリア", tags: ["食べる"] },
         ] },
       { id: "d2-chagee", type: "choice", time: "12:30", end: "14:00", title: "お茶・散歩",

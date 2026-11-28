@@ -540,7 +540,7 @@
 
   /* ---------------- 予定 ----------------
      1日の画面では時間帯をコンパクトに並べ、タップするとその時間帯の候補のページで選ぶ */
-  const optLinks = (s, x) => `<div class="more">${x.custom ? `<span class="pill jade">発見から追加</span>` : ""}${x.spot && SPOTS[x.spot] ? `<a href="#/spot/${x.spot}">解説を読む ›</a>` : x.find ? `<a href="#/find/${x.find}">くわしく ›</a>` : ""}${x.custom ? `<button class="unadd" data-act="unadd" data-slot="${s.id}" data-find="${x.find}">候補から外す</button>` : ""}</div>`;
+  const optLinks = (s, x) => `<div class="more">${x.custom ? `<span class="pill jade">発見から追加</span>` : ""}${x.spot && SPOTS[x.spot] ? `<a href="#/spot/${x.spot}">解説を読む ›</a>` : ""}${x.find ? `<a href="#/find/${x.find}">くわしく ›</a>` : ""}${x.custom ? `<button class="unadd" data-act="unadd" data-slot="${s.id}" data-find="${x.find}">候補から外す</button>` : ""}</div>`;
   const optDetail = (x) => (x.look || x.move ? `<dl class="opt-meta">${x.look ? `<dt>注目</dt><dd>${esc(x.look)}</dd>` : ""}${x.move ? `<dt>移動</dt><dd>${esc(x.move)}</dd>` : ""}</dl>` : "");
   const optBtn = (s, x, on) => `<div class="opt ${on ? "on" : ""}" data-act="pick" data-slot="${s.id}" data-opt="${x.id}" role="button" tabindex="0">
       <div class="row"><span class="radio"></span><h4>${esc(x.title)}</h4><span class="dur">${esc(x.dur || "")}</span></div>
