@@ -254,7 +254,28 @@
     return `ホテルから${bearing(f)}へ約${d < 10 ? d.toFixed(1) : Math.round(d)}km・タクシーで約${mins}分`;
   }
   const isNear = (f) => { const d = distKm(f); return d != null && d < 1.3; };
-  const badgesOf = (f) => [...(f.badges || []), ...(isNear(f) ? ["near"] : [])];
+  const shopOf = (f) => (SHOP_KIND.chain.includes(f.id) ? "chain" : SHOP_KIND.only.includes(f.id) ? "only" : null);
+  const badgesOf = (f) => [...(f.badges || []), ...(isNear(f) ? ["near"] : []), ...(shopOf(f) ? [shopOf(f)] : [])];
+  // エリア：FIND_AREA_FIX → 位置からいちばん近いエリア（中心から r km 以内）→ どれにも入らなければ「少し遠く」。位置のないものは null
+  const AREA = Object.fromEntries(FIND_AREAS.map((a) => [a.id, a]));
+  const areaCache = new Map();
+  function areaAt(lat, lng) { // 位置から：中心から r km 以内でいちばん近いエリア。どれにも入らなければ「少し遠く」
+    let id = null, bd = Infinity;
+    FIND_AREAS.forEach((a) => { if (a.lat == null) return; const d = kmBetween(lat, lng, a.lat, a.lng); if (d <= a.r && d < bd) { bd = d; id = a.id; } });
+    return id || "far";
+  }
+  function areaOf(f) { // 発見の1件のエリア。位置のないもの（チェーン店など）は null
+    if (!areaCache.has(f.id)) areaCache.set(f.id, FIND_AREA_FIX[f.id] || (hasPos(f) ? areaAt(f.lat, f.lng) : null));
+    return areaCache.get(f.id);
+  }
+  const placeArea = (p) => FIND_AREA_FIX[p.id] || areaAt(p.lat, p.lng); // 地図の解説の場所（PLACES）も、同じ id なら FIND_AREA_FIX で直せる
+  function chipIntoView(sel) { // 横にずらす列で、選んでいるチップが隠れていたら、見える所までずらす（見えていれば動かさない）
+    const on = $(sel); if (!on) return;
+    const row = on.parentNode, c = on.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (c.right > r.right - 16) row.scrollLeft += c.right - (r.right - 16);
+    else if (c.left < r.left + 16) row.scrollLeft -= r.left + 16 - c.left;
+  }
+  const nearAreas = (id) => { const a = AREA[id]; if (!a || a.lat == null) return []; return FIND_AREAS.filter((b) => b.id !== id && b.lat != null).map((b) => ({ b, d: kmBetween(a.lat, a.lng, b.lat, b.lng) })).filter((o) => o.d < 2.6).sort((x, y) => x.d - y.d).slice(0, 3).map((o) => o.b); };
   const findHref = (f) => f.link || `#/find/${f.id}`;
   const badgeHtml = (b) => `<span class="fb fb-${b}"><i class="ph ph-${FIND_BADGES[b].icon}"></i>${FIND_BADGES[b].label}</span>`;
   const isLatin = (t) => /^[A-Za-z0-9 ]+$/.test(t);
@@ -950,7 +971,7 @@
         ${mrow({ href: `${hub}/quiz`, icon: "question", title: `${s.name}クイズ`, sub: quizDone ? `${s.quiz.length}問中 ${quizRight}問正解` : `${s.quiz.length}問・4人で遊べる`, read: quizDone === s.quiz.length })}
       </div>
       ${opts.length ? `<div class="section-title">この場所が入る予定の候補</div><div class="card related">${opts.map((o) => `<a href="#/plan/${o.dayIndex}/${o.slot.id}">${esc(o.day.label)} ${esc(o.slot.title)}：${esc(o.title)}</a>`).join("")}</div>` : ""}
-      ${near.length ? `<div class="section-title">近くの発見</div><div class="hscroll">${near.map(findCard).join("")}</div>` : ""}
+      ${near.length ? `<div class="section-title">近くの発見${myArea ? ` <small><a href="#/search?a=${myArea.id}">${esc(myArea.label)}の発見をすべて ›</a></small>` : ""}</div><div class="hscroll">${near.map(findCard).join("")}</div>` : ""}
       <div class="section-title">関係する読み物</div>
       <div class="card related"><a href="#/article/why">${esc(ARTICLES.why.title)}</a>${terms.map(([tid, t]) => `<a href="#/term/${tid}">用語：${esc(t.name)}</a>`).join("")}</div>
       ${fab}`,
@@ -1045,6 +1066,7 @@
     const apple = hasPos(f) ? `https://maps.apple.com/?q=${encodeURIComponent(zhMain)}&ll=${f.lat},${f.lng}` : null;
     const near = hasPos(f) ? FINDS.filter((x) => x.id !== f.id && hasPos(x)).map((x) => ({ x, d: kmBetween(f.lat, f.lng, x.lat, x.lng) })).sort((a, b) => a.d - b.d).slice(0, 6).map((o) => o.x) : [];
     const same = FINDS.filter((x) => x.id !== f.id && x.cat === f.cat);
+    const myArea = AREA[areaOf(f)];
     const list = (arr) => `<ul>${arr.map((t) => `<li>${t}</li>`).join("")}</ul>`;
     return {
       title: f.name, fav: `find:${f.id}`,
@@ -1072,7 +1094,7 @@
         ${f.tips?.length ? accHtml(`<span class="acc-t"><b>楽しみ方のコツ</b><small>${f.tips.length}つ</small></span>`, list(f.tips)) : ""}
       </div>
       <p class="tiny">見出しをタップすると開きます。</p>
-      ${near.length ? `<div class="section-title">近くの発見</div><div class="hscroll">${near.map(findCard).join("")}</div>` : ""}
+      ${near.length ? `<div class="section-title">近くの発見${myArea ? ` <small><a href="#/search?a=${myArea.id}">${esc(myArea.label)}の発見をすべて ›</a></small>` : ""}</div><div class="hscroll">${near.map(findCard).join("")}</div>` : ""}
       ${same.length ? `<div class="section-title">ほかの「${esc(c.label)}」 <small><a href="#/search?c=${f.cat}">すべて ›</a></small></div><div class="hscroll">${same.map(findCard).join("")}</div>` : ""}
       <button class="dice" data-act="random" style="margin-top:18px"><i class="ph ph-shuffle"></i> ほかのものをランダムで発見する</button>`,
     };
@@ -1105,9 +1127,10 @@
     const bad = q.get("b") || "";
     const fit = q.get("p") || "";
     const unseen = q.get("u") === "1";
+    const area = AREA[q.get("a")] ? q.get("a") : "";
     const f = q.getAll("f");
-    const filtering = !!(kw || cat || bad || fit || unseen || f.length);
-    const linkTo = (o) => { const v = { q: kw, c: cat, b: bad, p: fit, u: unseen ? "1" : "", ...o }; const p = new URLSearchParams(); Object.entries(v).forEach(([k, val]) => val && p.set(k, val)); p.set("keep", "1"); return "#/search?" + p.toString(); };
+    const filtering = !!(kw || cat || bad || fit || unseen || area || f.length);
+    const linkTo = (o) => { const v = { q: kw, a: area, c: cat, b: bad, p: fit, u: unseen ? "1" : "", ...o }; const p = new URLSearchParams(); Object.entries(v).forEach(([k, val]) => val && p.set(k, val)); p.set("keep", "1"); return "#/search?" + p.toString(); };
     const hl = (t) => { const e = esc(t); if (!kw) return e; const k = esc(kw).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return e.replace(new RegExp(k, "gi"), (m) => `<mark>${m}</mark>`); };
     const snippet = (it) => { if (!kw) return it.sub; const i = it.text.toLowerCase().indexOf(kw.toLowerCase()); if (i < 0 || it.sub.includes(kw)) return it.sub; return "…" + it.text.slice(Math.max(0, i - 24), i + 40) + "…"; };
     const chipHref = (val) => { const set = new Set(f); set.has(val) ? set.delete(val) : set.add(val); const p = new URLSearchParams(); if (kw) p.set("q", kw); set.forEach((x) => p.append("f", x)); p.set("keep", "1"); return "#/search?" + p.toString(); };
@@ -1116,6 +1139,8 @@
     const top = `
       <div class="searchbox"><input id="kw" type="search" placeholder="スポット・料理・お土産・用語を検索" value="${esc(kw)}" enterkeyhint="search"></div>
       <div class="disc-top"><button class="dice" data-act="random"><i class="ph ph-shuffle"></i> ランダムで1つ発見</button><a class="favlink" href="#/favs"><i class="ph ph-star"></i> 気になる ${state.favs.filter((k) => k.startsWith("find:")).length}</a></div>
+      <div class="label-s" style="margin:14px 2px 8px">エリアで探す <small class="tiny">いる場所を選んで、下のジャンルで絞る</small></div>
+      <div class="fit-scroll area-scroll">${FIND_AREAS.map((a) => { const n = FINDS.filter((x) => areaOf(x) === a.id).length; return `<a class="fit ${area === a.id ? "on" : ""}" href="${linkTo({ a: area === a.id ? "" : a.id })}"><i class="ph ph-map-pin"></i>${a.label}<small>${n}</small></a>`; }).join("")}</div>
       <div class="cats">${Object.entries(FIND_CATS).map(([k, c]) => `<a class="pp ${cat === k ? "on" : ""}" href="${linkTo({ c: cat === k ? "" : k })}"><span class="pp-ic c-${c.color || "navy"}"><i class="ph ph-${c.icon}"></i></span>${c.label}</a>`).join("")}</div>
       <div class="chips badge-chips">${Object.entries(FIND_BADGES).map(([k, b]) => `<a class="chip ${bad === k ? "on" : ""}" href="${linkTo({ b: bad === k ? "" : k })}"><i class="ph ph-${b.icon}"></i> ${b.label}</a>`).join("")}<a class="chip ${unseen ? "on" : ""}" href="${linkTo({ u: unseen ? "" : "1" })}"><i class="ph ph-eye-slash"></i> まだ見ていない</a></div>
       <div class="label-s" style="margin:16px 2px 8px">こんな人に</div>
@@ -1123,17 +1148,24 @@
 
     let body = "";
     if (filtering) {
-      let fr = FINDS.filter((x) => (!cat || x.cat === cat) && (!bad || badgesOf(x).includes(bad)) && (!fit || fitsOf(x).includes(fit)) && (!unseen || !seenOf(x)) && (!kw || findText(x).toLowerCase().includes(kw.toLowerCase())));
+      let fr = FINDS.filter((x) => (!area || areaOf(x) === area) && (!cat || x.cat === cat) && (!bad || badgesOf(x).includes(bad)) && (!fit || fitsOf(x).includes(fit)) && (!unseen || !seenOf(x)) && (!kw || findText(x).toLowerCase().includes(kw.toLowerCase())));
       if (f.length) fr = [];
       if (bad === "near") fr.sort((x, y) => distKm(x) - distKm(y));
       const others = (kw || f.length) && !cat && !bad && !fit && !unseen ? searchIndex().filter((it) => (!kw || it.text.toLowerCase().includes(kw.toLowerCase())) && f.every((x) => it.facets.includes(x))) : [];
-      const label = [cat && FIND_CATS[cat].label, bad && FIND_BADGES[bad].label, fit && FIND_FITS[fit].label, unseen && "まだ見ていない", kw && `「${kw}」`, ...f].filter(Boolean).join(" × ");
+      // エリアで探すときは、場所の決まっていないチェーン店（どこにでもある店）も下に出す
+      const anywhere = area && AREA[area].lat != null && !kw && !f.length && (!bad || bad === "chain") ? FINDS.filter((x) => shopOf(x) === "chain" && !areaOf(x) && (!cat || x.cat === cat) && (!fit || fitsOf(x).includes(fit)) && (!unseen || !seenOf(x))) : [];
+      const A = AREA[area];
+      const areaHead = A ? `<section class="card area-head"><div><b><i class="ph ph-map-pin"></i> ${esc(A.label)}</b><span class="muted">${esc(A.sub)}</span></div>
+        ${A.zoom ? `<a class="action" href="#/map?area=${A.id}${cat ? `&c=${cat}` : ""}&go=1"><i class="ph ph-map-trifold"></i> 地図で見る</a>` : ""}
+        ${nearAreas(area).length ? `<div class="area-near"><span class="tiny">となりのエリア</span>${nearAreas(area).map((b) => `<a class="fit" href="${linkTo({ a: b.id })}">${esc(b.label)}</a>`).join("")}</div>` : ""}</section>` : "";
+      const label = [A && A.label, cat && FIND_CATS[cat].label, bad && FIND_BADGES[bad].label, fit && FIND_FITS[fit].label, unseen && "まだ見ていない", kw && `「${kw}」`, ...f].filter(Boolean).join(" × ");
       const seenIn = fr.filter(seenOf).length;
-      body = `<div class="section-title">${esc(label)}：${fr.length + others.length} 件 <small><a href="#/search">条件をクリア</a></small></div>
+      body = `${areaHead}<div class="section-title">${esc(label)}：${fr.length + others.length} 件 <small><a href="#/search">条件をクリア</a></small></div>
         ${fr.length && !unseen ? `<p class="tiny" style="margin:-4px 2px 8px">このうち見たもの ${seenIn} 件（✓がついています）</p>` : ""}
         ${fr.length ? `<div class="card list-card">${fr.map(findRow).join("")}</div>` : ""}
         ${others.length ? `<div class="label-s">解説・用語・ツール</div><div class="card" style="padding:0 14px">${others.map((it) => `<a class="result" href="${it.href}"><span class="pill type ${it.cls}">${it.type}</span><div><h4>${hl(it.title)}</h4><p>${hl(snippet(it))}</p></div></a>`).join("")}</div>` : ""}
-        ${!fr.length && !others.length ? `<div class="empty">${unseen ? "全部見ました！" : "見つかりませんでした。"}<br><span class="tiny">別の言葉や条件で試してください</span></div>` : ""}`;
+        ${anywhere.length ? `<div class="label-s">どのエリアにもあるチェーン店 <small class="tiny">近くの店は高徳地図で探せます</small></div><div class="card list-card">${anywhere.map(findRow).join("")}</div>` : ""}
+        ${!fr.length && !others.length && !anywhere.length ? `<div class="empty">${unseen ? "全部見ました！" : "見つかりませんでした。"}<br><span class="tiny">別の言葉や条件で試してください</span></div>` : ""}`;
     } else {
       body = `
         <a class="seen-card" href="${linkTo({ u: "1" })}">
@@ -1155,10 +1187,11 @@
       title: "発見",
       html: top + body,
       after() {
+        chipIntoView(".area-scroll .on");
         const inp = $("#kw");
         let timer;
         inp.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => {
-          const p = new URLSearchParams(); if (inp.value) p.set("q", inp.value); if (cat) p.set("c", cat); if (bad) p.set("b", bad); if (fit) p.set("p", fit); if (unseen) p.set("u", "1"); f.forEach((x) => p.append("f", x)); p.set("keep", "1");
+          const p = new URLSearchParams(); if (inp.value) p.set("q", inp.value); if (area) p.set("a", area); if (cat) p.set("c", cat); if (bad) p.set("b", bad); if (fit) p.set("p", fit); if (unseen) p.set("u", "1"); f.forEach((x) => p.append("f", x)); p.set("keep", "1");
           history.replaceState(null, "", "#/search?" + p.toString()); render(); const n = $("#kw"); n.focus(); n.setSelectionRange(n.value.length, n.value.length);
         }, 250); });
       },
@@ -1182,7 +1215,42 @@
   const metersPerPx = () => ((B.maxLng - B.minLng) * 111320 * COSLAT) / W;
   const ROAD_LABELS = ["南京西路", "延安東路", "人民路", "中華路", "中山東一路", "西藏中路", "淮海中路", "世紀大道", "四川北路", "楊樹浦路", "浦東南路", "北京東路"];
 
+  const textW = (t, size) => [...t].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2000 ? 1 : 0.6) * size, 0); // 名前のおおよその幅（地図の中の px）。名前は .map-pin text の 13px
+  function areaView(id) { // そのエリアの場所が名前ごと全部入るように、地図の中心と拡大を決める（名前は点の右に出る）
+    const a = AREA[id];
+    const pts = [
+      ...FINDS.filter((f) => hasPos(f) && !f.link && areaOf(f) === id).map((f) => ({ lat: f.lat, lng: f.lng, lw: 11 + textW(f.name.replace(/（.*?）/g, ""), 13) })),
+      ...PLACES.filter((p) => placeArea(p) === id).map((p) => ({ lat: p.lat, lng: p.lng, lw: 13 + textW(p.name, 13) })),
+    ];
+    if (!pts.length) return { lat: a.lat, lng: a.lng, zoom: a.zoom };
+    const lats = pts.map((p) => p.lat), lngs = pts.map((p) => p.lng);
+    const n = Math.max(...lats), s = Math.min(...lats), e = Math.max(...lngs), w = Math.min(...lngs);
+    const L = 24, T = 40, Bt = 30, edge = 10; // 地図のふちの余白（地図の中の px）
+    const fit = (R) => {
+      const zLng = (BASE_SPAN * (W - L - R)) / W / Math.max(e - w, 1e-6);
+      const zLat = (BASE_SPAN * COSLAT * (H / W) * (H - T - Bt)) / H / Math.max(n - s, 1e-6);
+      const zoom = Math.max(0.4, Math.min(a.zoom, zLng, zLat)); // a.zoom より寄らない（まわりも見えるように）
+      const spanLng = BASE_SPAN / zoom, spanLat = spanLng * COSLAT * (H / W);
+      return { lat: (n + s) / 2 + ((T - Bt) / 2 / H) * spanLat, lng: (e + w) / 2 + ((R - L) / 2 / W) * spanLng, zoom };
+    };
+    // 右の余白を、いちばんはみ出す名前の分だけ広げて、合わせ直す
+    let R = 60, v = fit(R);
+    for (let k = 0; k < 8; k++) {
+      const b = viewBounds(v);
+      const over = Math.max(...pts.map((p) => ((p.lng - b.minLng) / (b.maxLng - b.minLng)) * W + p.lw)) - (W - edge);
+      if (over <= 0.5 || R >= W - L - 60) break;
+      R = Math.min(W - L - 60, R + over); v = fit(R);
+    }
+    return v;
+  }
   PAGES.map = (_, q) => {
+    // エリアで絞る（2026/11/29）：エリアを選ぶと、そのエリアの場所だけを出す。ジャンル（c）でも絞れる
+    const areaId = AREA[q.get("area")]?.zoom ? q.get("area") : null;
+    const mcat = areaId && FIND_CATS[q.get("c")] ? q.get("c") : "";
+    if (areaId && q.get("go")) { // ほかの画面から「地図で見る」で来たとき：そのエリアに合わせる
+      Object.assign(MAPV, areaView(areaId));
+      q.delete("go"); history.replaceState(null, "", "#/map?" + q.toString());
+    }
     B = viewBounds();
     const old = q.get("old") === "1";
     const dayI = q.get("day");
@@ -1224,11 +1292,14 @@
       </g>` : "";
 
     const fFocus = focus && focus.startsWith("f:") ? focus.slice(2) : null;
-    const dots = FINDS.filter((f) => hasPos(f) && !f.link && inView(f.lat, f.lng)).map((f) => {
+    const dotFinds = FINDS.filter((f) => hasPos(f) && !f.link && inView(f.lat, f.lng) && (!areaId || areaOf(f) === areaId) && (!mcat || f.cat === mcat));
+    const dots = dotFinds.map((f) => {
       const [x, y] = px(f.lat, f.lng); const col = CAT_COLOR[FIND_CATS[f.cat].color || "navy"]; const on = fFocus === f.id;
-      return `<g class="map-pin" data-act="pin" data-id="f:${f.id}">${on ? `<circle class="halo" cx="${x}" cy="${y}" r="18"/>` : ""}<circle cx="${x}" cy="${y}" r="${on ? 7 : 5.5}" fill="${col}" stroke="#fff" stroke-width="2"/>${on || MAPV.zoom >= 2 ? `<text x="${x + 9}" y="${y + 4}" class="dot-label">${esc(f.name.replace(/（.*?）/g, ""))}</text>` : ""}</g>`;
+      return `<g class="map-pin" data-act="pin" data-id="f:${f.id}">${on ? `<circle class="halo" cx="${x}" cy="${y}" r="18"/>` : ""}<circle cx="${x}" cy="${y}" r="${on ? 7 : 5.5}" fill="${col}" stroke="#fff" stroke-width="2"/>${on || MAPV.zoom >= 2 || areaId ? `<text x="${x + 9}" y="${y + 4}" class="dot-label">${esc(f.name.replace(/（.*?）/g, ""))}</text>` : ""}</g>`;
     }).join("");
-    const pins = PLACES.filter((p) => inView(p.lat, p.lng)).map((p) => {
+    // 解説のない目印（外灘源・フェリー乗り場）は、同じ所に発見の点が出ているときは出さない（名前が重なって読めないため）
+    const sameSpot = (p) => !p.spot && dotFinds.some((f) => kmBetween(p.lat, p.lng, f.lat, f.lng) < 0.03);
+    const pins = PLACES.filter((p) => inView(p.lat, p.lng) && (!areaId || p.kind === "hotel" || placeArea(p) === areaId) && !sameSpot(p)).map((p) => { // ホテルはいつも出す。解説の場所は目印なので、ジャンルでは絞らない
       const [x, y] = px(p.lat, p.lng);
       const isF = focus && (p.spot === focus || p.id === focus);
       const fill = p.kind === "hotel" ? "#1f3350" : p.spot ? "#b5332a" : "#9c7430";
@@ -1239,11 +1310,20 @@
     const homeB = viewBounds(HOME_VIEW);
     const outs = FINDS.filter((f) => hasPos(f) && !inView(f.lat, f.lng, homeB)).sort((a, b) => distKm(a) - distKm(b));
     const qs = (o) => { const p = new URLSearchParams(q); Object.entries(o).forEach(([k, v]) => (v == null ? p.delete(k) : p.set(k, v))); p.set("keep", "1"); return "#/map?" + p.toString(); };
+    const inA = areaId ? FINDS.filter((x) => hasPos(x) && !x.link && areaOf(x) === areaId) : []; // 地図に点で出るもの（解説のページは赤い大きな点で出る）
+    const nCat = (k) => inA.filter((x) => x.cat === k).length;
+    const A = AREA[areaId];
+    const genreRow = areaId ? `<div class="fit-scroll cat-scroll" style="margin-bottom:10px"><a class="fit ${!mcat ? "on" : ""}" href="${qs({ c: null, focus: null })}">全部<small>${inA.length}</small></a>${Object.entries(FIND_CATS).filter(([k]) => nCat(k) || k === mcat).map(([k, c]) => `<a class="fit ${mcat === k ? "on" : ""}" href="${qs({ c: mcat === k ? null : k, focus: null })}"><i class="ph ph-${c.icon}"></i>${c.label}<small>${nCat(k)}</small></a>`).join("")}</div>` : "";
+    const areaCard = areaId ? `<section class="card area-head"><div><b><i class="ph ph-map-pin"></i> ${esc(A.label)}${mcat ? ` × ${FIND_CATS[mcat].label}：${nCat(mcat)}か所` : `の場所 ${inA.length}か所`}</b>
+        <span class="muted">${mcat && !nCat(mcat) ? `このエリアには「${FIND_CATS[mcat].label}」の場所がありません。上の「全部」で、ほかの場所も出せます` : "地図には、このエリアの場所だけを出しています。赤い大きな点は解説のある場所です"}</span></div>
+        <a class="action" href="#/search?a=${areaId}${mcat ? `&c=${mcat}` : ""}"><i class="ph ph-list-bullets"></i> 発見の一覧で見る</a></section>` : "";
     return {
       title: "地図",
       html: `
       <div class="seg"><a class="${!old ? "on" : ""}" href="${qs({ old: null })}">今の地図</a><a class="${old ? "on" : ""}" href="${qs({ old: "1" })}">昔の地図を重ねる</a></div>
       <div class="chips" style="margin-bottom:10px"><a class="chip ${dayI == null ? "on" : ""}" href="${qs({ day: null })}">ルートなし</a>${PLAN.map((d, i) => `<a class="chip ${dayI == i ? "on" : ""}" href="${qs({ day: i })}">${d.label}のルート</a>`).join("")}</div>
+      <div class="fit-scroll area-scroll" style="margin-bottom:10px"><button class="fit ${!areaId ? "on" : ""}" data-act="map-area" data-a="">全体</button>${FIND_AREAS.filter((a) => a.zoom).map((a) => `<button class="fit ${areaId === a.id ? "on" : ""}" data-act="map-area" data-a="${a.id}"><i class="ph ph-map-pin"></i>${a.label}</button>`).join("")}</div>
+      ${genreRow}
       <div class="mapwrap">
         <svg id="mapsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="上海中心部の地図">
           <rect width="${W}" height="${H}" fill="#f7f8fb"/>
@@ -1264,11 +1344,13 @@
       </div>
       <div class="map-legend">${Object.values(FIND_CATS).map((c) => `<span class="lg"><i style="background:${CAT_COLOR[c.color || "navy"]}"></i>${c.label}</span>`).join("")}<span class="lg"><i class="big" style="background:#b5332a"></i>解説のある場所</span></div>
       <div id="mapcard"></div>
+      ${areaCard}
       <div class="tiny" style="margin-top:8px">地図は1本の指でずらせます。2本の指で広げると拡大、つまむと縮小。拡大すると点に名前が出ます。川と道路は OpenStreetMap のデータをもとに描いています。</div>
-      <div class="section-title">中心部の外 <small>近い順</small></div>
-      <div class="card list-card">${outs.map(findRow).join("")}</div>
+      ${areaId ? "" : `<div class="section-title">中心部の外 <small>近い順</small></div>
+      <div class="card list-card">${outs.map(findRow).join("")}</div>`}
       <div class="offmap"><div><span><i class="ph ph-airplane"></i>浦東空港</span><span class="muted">ホテルから東へ約40km</span></div></div>`,
       after() {
+        chipIntoView(".area-scroll .on"); chipIntoView(".cat-scroll .on");
         if (focus) {
           const t = focus.startsWith("f:") ? FINDS.find((f) => f.id === focus.slice(2)) : PLACES.find((p) => p.spot === focus || p.id === focus);
           if (t && hasPos(t) && !inView(t.lat, t.lng)) { MAPV.lat = t.lat; MAPV.lng = t.lng; keepRender(); return; }
@@ -1607,6 +1689,13 @@
     else if (a === "random") { randomFind(); }
     else if (a === "map-zoom") { MAPV.zoom = Math.min(5, Math.max(0.4, MAPV.zoom * +el.dataset.z)); keepRender(); }
     else if (a === "map-home") { Object.assign(MAPV, HOME_VIEW); keepRender(); }
+    else if (a === "map-area") { // 地図のエリアのボタン：そのエリアの場所だけを出す。「全体」か、もう一度押すと外す。ジャンルの絞りは残す
+      const q = parse().q; const id = el.dataset.a;
+      q.delete("focus");
+      if (!id || q.get("area") === id) { q.delete("area"); q.delete("c"); Object.assign(MAPV, HOME_VIEW); }
+      else { q.set("area", id); Object.assign(MAPV, areaView(id)); }
+      q.set("keep", "1"); history.replaceState(null, "", "#/map?" + q.toString()); keepRender();
+    }
     else if (a === "add-open") { openAddSheet(el.dataset.find); }
     else if (a === "sheet-close") { el.closest(".sheet-wrap")?.remove(); }
     else if (a === "add-to") {

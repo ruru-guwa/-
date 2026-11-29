@@ -1085,6 +1085,16 @@ ul.timeline li b { color: var(--pri); }
 .fb-dec { background: #e5e8f0; color: #2d3137; }
 .fb-japan { background: #ffd9e2; color: #3e001d; }
 .fb-near, .fb-seen { background: var(--jade-soft); color: #00210b; }
+.fb-chain { background: var(--surf); color: var(--ink); }
+.fb-only { background: var(--peach); color: var(--peach-ink); }
+/* エリアで探す（2026/11/29）。見出しの面は押せないので平ら、中のボタン・チップは押せる */
+.fit small { margin-left: 2px; color: var(--sub); font-family: var(--num); font-weight: 600; }
+.fit.on small { color: inherit; }
+.area-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; margin: 14px 0 6px; box-shadow: none; border: 1px solid var(--line2); }
+.area-head > div:first-child { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.area-head b .ph { color: var(--pri); }
+.area-near { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+button.fit { font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
 .must { border: 1px solid var(--line); background: #fff; }
 
 /* ボタン */
@@ -1500,6 +1510,8 @@ html.night .show {
 }
 /* 地図：全体を反転して暗く（赤い点などの色合いは hue-rotate でもどす） */
 html.night .mapwrap svg { filter: invert(.9) hue-rotate(180deg); }
+/* 地図の中の文字は昼の色にしておく（反転で明るい文字＋暗いふちになる。夜の色のままだと、反転で暗い文字になって読めない。2026/11/29） */
+html.night .mapwrap svg { --ink: #1c2230; --sub: #5a6273; --faint: #6b7280; }
 
 /* ==== ナイトモード（自動で作った部分。tools/night_css.py で作り直す）ここから ==== */
 html.night .iconbtn:active:not(.show *) { background: rgba(255, 255, 255, 0.084); }

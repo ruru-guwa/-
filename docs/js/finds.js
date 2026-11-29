@@ -30,6 +30,41 @@ const FIND_BADGES = {
   dec: { label: "12月だけ", icon: "snowflake" },
   japan: { label: "日本とつながる", icon: "hand-heart" },
   near: { label: "ホテルの近く", icon: "map-pin" }, // 距離から自動でつける
+  chain: { label: "チェーン店", icon: "storefront" }, // SHOP_KIND から自動でつける
+  only: { label: "ここだけの店", icon: "seal-check" },
+};
+
+/* お店の種類（2026/11/29）。調べて分かったものだけ書く。分からない店は書かない
+   chain : 上海に何店もあるチェーン。近くの店に入れる（本文に「チェーン」「市内に多数」などとあるもの）
+   only  : 上海でその場所にしかない店（1店だけ） */
+const SHOP_KIND = {
+  chain: ["shengjian", "hotpot", "hema", "chagee", "luckin", "manner", "yuxingji", "amam", "laofengxiang"],
+  only: ["huxinting", "roastery", "speak-low", "guangmingcun", "tea-city"],
+};
+
+/* エリア（2026/11/29「外灘にいるときに、そこで食べる所を探したい」）
+   発見の1件ごとに、位置（lat/lng）からいちばん近いエリアを自動で決める（中心から r km 以内）。
+   決め方が合わないものは FIND_AREA_FIX に書く。位置のないもの（チェーン店など）はエリアに入らない
+   zoom : 地図でこのエリアを選んだときに、いちばん寄る大きさ（ふだんは場所が全部入る大きさに自動で合わせる）。null は地図のボタンを出さない
+   地図でエリアを選ぶと、そのエリアの場所だけが出る。地図の解説の場所（data.js の PLACES）も位置からエリアが決まり、合わないものは FIND_AREA_FIX に同じ id で書く */
+const FIND_AREAS = [
+  { id: "nanjing", label: "南京東路・人民広場", sub: "ホテルのまわり", lat: 31.2355, lng: 121.4725, r: 1.0, zoom: 2.6 },
+  { id: "bund", label: "外灘", sub: "川沿いの洋館・外灘源", lat: 31.2410, lng: 121.4860, r: 0.8, zoom: 2.6 },
+  { id: "yuyuan", label: "豫園", sub: "旧市街・老舗の小籠包", lat: 31.2280, lng: 121.4880, r: 0.8, zoom: 2.8 },
+  { id: "lujiazui", label: "陸家嘴", sub: "川向こうの高層ビル", lat: 31.2390, lng: 121.5020, r: 1.3, zoom: 2.2 },
+  { id: "xintiandi", label: "新天地・田子坊", sub: "石庫門の街", lat: 31.2175, lng: 121.4665, r: 1.3, zoom: 2.2 },
+  { id: "jingan", label: "南京西路・静安寺", sub: "ホテルの西", lat: 31.2300, lng: 121.4520, r: 1.4, zoom: 2.0 },
+  { id: "french", label: "旧フランス租界", sub: "武康路・安福路", lat: 31.2100, lng: 121.4380, r: 1.6, zoom: 2.0 },
+  { id: "suzhou", label: "蘇州河・北外灘", sub: "ホテルの北の川沿い", lat: 31.2480, lng: 121.4800, r: 1.3, zoom: 2.0 },
+  { id: "hongkou", label: "虹口・楊浦", sub: "魯迅の街・工場の川辺", lat: 31.2600, lng: 121.5000, r: 2.5, zoom: 1.3 },
+  { id: "south", label: "西岸・徐家匯", sub: "南の美術館とお寺", lat: 31.1880, lng: 121.4600, r: 3.0, zoom: 1.0 },
+  { id: "far", label: "少し遠く", sub: "ディズニー・水郷・空港の方", lat: null, lng: null, r: 0, zoom: null },
+];
+const FIND_AREA_FIX = {
+  "nanjing-road": "nanjing", "fuzhou-road": "nanjing", cruise: "bund", ferry: "bund", "bund-tunnel": "bund",
+  "jade-buddha": "jingan", "thousand-trees": "suzhou", psa: "south", "north-bund": "suzhou", "area-hongkou": "hongkou",
+  shiliupu: "bund", // 地図の解説の場所（PLACES）：十六鋪のクルーズ乗り場は、クルーズと同じ外灘に
+  acrobat: "far", disney: "far", maglev: "far", "museum-east": "far", qibao: "far", zhujiajiao: "far", "tea-city": "far",
 };
 
 // どんな人に向くか。easy（あまり歩かない）と rain（雨の日OK）は walk / indoor から自動でつける
