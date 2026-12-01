@@ -206,7 +206,7 @@
     // ホームを離れるときは Tips を止め、次にホームを開いたときは「つぎの豆知識」から
     if (tipTimer) { clearInterval(tipTimer); tipTimer = null; tipState.i = (tipState.i + 1) % tipState.order.length; }
     const { parts, q } = parse();
-    const page = PAGES[parts[0]] || PAGES.home;
+    const page = PAGES[parts[0]] || lockRoute(parts[0]) || PAGES.home;
     const out = page(parts.slice(1), q);
     const isRoot = ["home", "disney", "map", "search", "tools", ""].includes(parts[0]) && parts.length === 1;
     const favKey = out.fav;
@@ -1526,7 +1526,7 @@
           title: "準備・持ち物",
           html: `${crumb("#/tools/check", "準備・持ち物")}<h2 class="sub-h">${esc(l.title)}</h2>
           <div class="prog"><div class="prog-top"><span>済み <b>${d}</b> / ${l.items.length}</span>${d === l.items.length ? `<span class="prog-done"><i class="ph ph-check-circle"></i> 全部できました</span>` : ""}</div><span class="bar"><i style="width:${Math.round((d / l.items.length) * 100)}%"></i></span></div>
-          <div class="card">${l.items.map((it) => missionHtml(ckey(k, it), it)).join("")}</div>
+          ${(l.groups || [{ items: l.items }]).map((g) => `${g.h ? `<div class="label-s">${esc(g.h)} <small>${g.items.filter((it) => isChecked(k, it)).length}/${g.items.length}</small></div>` : ""}<div class="card">${g.items.map((it) => missionHtml(ckey(k, it), it)).join("")}</div>`).join("")}
           ${pagerHtml(nb(li - 1), nb(li + 1), { href: "#/tools/check", title: "準備・持ち物にもどる" })}`,
         };
       }
@@ -1664,6 +1664,117 @@
       ${py ? `<div class="py">${esc(py)}</div>` : ""}${sayBtn(st.speaking)}<div class="ja">${esc(ja)}</div>
       <div class="hint">画面をタップすると閉じます</div>`;
     });
+  }
+
+  /* ---------------- 合言葉のページ ----------------
+     アドレスの後ろの言葉（#/〇〇）を鍵にして、暗号にした中身（js/more.bin）を開く。しおりのどこからもリンクしない。
+     言葉そのものはプログラムに書かない。開けなかったら、いつものホームを出す（ページがあることも分からない）。
+     ファイル = salt(16) + iv(12) + AES-GCM の暗号文。鍵は PBKDF2-SHA256（200000回）。
+     中身 = JSON の長さ(4バイト) + JSON + 写真（JSON の imgs に位置と長さ）。中身は Git に入れない場所で作る */
+  const LOCK = { word: null, data: null, busy: null, tried: new Set() };
+  const lockWord = (w) => String(w || "").normalize("NFKC").trim().toLowerCase();
+  async function openLock(word) {
+    const res = await fetch("js/more.bin");
+    if (!res.ok) throw new Error("no file");
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(word), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: buf.slice(0, 16), iterations: 200000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(16, 28) }, key, buf.slice(28))); // 言葉がちがうと、ここで失敗する
+    const n = new DataView(plain.buffer).getUint32(0, true);
+    const data = JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + n)));
+    const body = plain.subarray(4 + n);
+    data.urls = data.imgs.map((m) => URL.createObjectURL(new Blob([body.subarray(m.o, m.o + m.n)], { type: m.t })));
+    return data;
+  }
+  function lockRoute(raw) { // しおりにないページの言葉で開けるか試す。試している一瞬は何も出さない
+    const w = lockWord(raw);
+    if (!w || w.length > 40 || !window.crypto?.subtle) return null;
+    if (LOCK.data && LOCK.word === w) return lockPage;
+    if (LOCK.tried.has(w)) return null;
+    if (!LOCK.busy) {
+      LOCK.busy = openLock(w)
+        .then((d) => { LOCK.word = w; LOCK.data = d; },
+          () => { LOCK.tried.add(w); if (lockWord(parse().parts[0]) === w) history.replaceState(null, "", "#/home"); })
+        .finally(() => { LOCK.busy = null; render(); });
+    }
+    return () => ({ title: "", html: "", actions: "" });
+  }
+  function lockMap(pts) { // 場所とホテルが全部入る、動かない小さな地図（数字を押すとその場所のページ）
+    const hotel = { lat: TRIP.hotel.lat, lng: TRIP.hotel.lng, label: "ホテル" };
+    const all = [...pts, hotel];
+    const KX = 111.32 * COSLAT, KY = 110.57; // 1度あたりの km
+    const w = Math.min(...all.map((p) => p.lng)), e = Math.max(...all.map((p) => p.lng)), s = Math.min(...all.map((p) => p.lat)), n = Math.max(...all.map((p) => p.lat));
+    const MW = 600, L = 40, T = 34, Bm = 64, R = 34 + Math.max(...all.map((p) => textW(p.label, 13))); // 名前は点の右に出るので右を広く、左下の「© OpenStreetMap」に点が隠れないように下も広くあける
+    const k0 = (MW - L - R) / Math.max((e - w) * KX, 0.3); // 1km あたりの px
+    const MH = Math.round(Math.min(640, Math.max(320, (n - s) * KY * k0 + T + Bm)));
+    const k = Math.min(k0, (MH - T - Bm) / Math.max((n - s) * KY, 0.3));
+    const cx = (w + e) / 2, cy = (s + n) / 2, ox = L + (MW - L - R) / 2, oy = T + (MH - T - Bm) / 2;
+    const P = (la, ln) => [ox + (ln - cx) * KX * k, oy - (la - cy) * KY * k];
+    const inside = ([la, ln], m = 0) => { const [x, y] = P(la, ln); return x > m && x < MW - m && y > m && y < MH - m; };
+    const d = (arr) => arr.map(([la, ln], i) => { const [x, y] = P(la, ln); return `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`; }).join(" ");
+    const mpp = 1000 / k; // 1px あたりの m
+    const roads = Object.values(MAPDATA.roads).flat().filter((seg) => seg.some((pt) => inside(pt, -80))).map((seg) => `<path d="${d(seg)}" fill="none" stroke="#dfe3ea" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+    const rivers = MAPDATA.rivers.map((r) => `<path d="${d(r.pts)}" fill="none" stroke="#bcd8f2" stroke-width="${Math.max(r.name === "黄浦江" ? 10 : 3, r.w / mpp).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+    const roadLabels = ROAD_LABELS.map((nm) => { // 道の名前は、その道の地図の真ん中にいちばん近い所に
+      const cand = (MAPDATA.roads[nm] || []).flat().filter((pt) => inside(pt, 50));
+      if (!cand.length) return "";
+      const best = cand.reduce((a, b) => { const da = Math.hypot(P(...a)[0] - MW / 2, P(...a)[1] - MH / 2), db = Math.hypot(P(...b)[0] - MW / 2, P(...b)[1] - MH / 2); return db < da ? b : a; });
+      const [x, y] = P(...best);
+      return `<text x="${x.toFixed(1)}" y="${(y - 6).toFixed(1)}" class="road-label" text-anchor="middle">${nm}</text>`;
+    }).join("");
+    const dot = (p, fill, mark, href) => {
+      const [x, y] = P(p.lat, p.lng);
+      const g = `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="${fill}" stroke="#fff" stroke-width="2.5"/><text x="${x.toFixed(1)}" y="${(y + 4.2).toFixed(1)}" text-anchor="middle" style="stroke:none;fill:#fff;font-size:12px">${mark}</text><text x="${(x + 15).toFixed(1)}" y="${(y + 4.5).toFixed(1)}">${esc(p.label)}</text>`;
+      return href ? `<a href="${href}" class="map-pin">${g}</a>` : `<g class="map-pin">${g}</g>`;
+    };
+    return `<svg viewBox="0 0 ${MW} ${MH}" role="img" aria-label="場所の地図"><rect width="${MW}" height="${MH}" fill="#f7f8fb"/>${roads}${rivers}${roadLabels}${dot(hotel, "#1f3350", "H")}${pts.map((p) => dot(p, "#b5332a", p.n, p.href)).join("")}</svg>`;
+  }
+  function lockPage(args) {
+    const D = LOCK.data, home = `#/${encodeURIComponent(LOCK.word)}`;
+    const ids = D.groups.flatMap((g) => g.ids);
+    if (args[0] && D.items[args[0]]) return lockItem(D, args[0], ids, home);
+    const pins = ids.filter((id) => D.items[id].pin && D.items[id].place).map((id) => { const it = D.items[id]; return { lat: it.place.lat, lng: it.place.lng, n: it.pin.n, label: it.pin.label, href: `${home}/${id}` }; });
+    return {
+      title: D.title, actions: "",
+      html: `${pageHead({ color: "rose", icon: "heart", kicker: D.kicker, title: D.head, sub: D.sub, lead: D.lead })}
+      ${pins.length ? `<div class="section-title">地図</div><div class="mapwrap lk-map">${lockMap(pins)}<div class="map-attr">© OpenStreetMap contributors</div></div><p class="tiny" style="margin:6px 2px 0">${esc(D.mapNote)}</p>` : ""}
+      ${D.groups.map((g) => `<div class="section-title">${esc(g.h)}</div><div class="card menu">${g.ids.map((id) => { const it = D.items[id]; return mrow({ href: `${home}/${id}`, n: it.pin?.n, icon: it.pin ? null : it.icon, title: it.name, sub: it.short }); }).join("")}</div>`).join("")}
+      <p class="tiny">このページは、アドレスの後ろに合言葉をつけたときだけ開きます。しおりのどこからも行けません。中身は暗号にしてあり、合言葉がないと読めません。</p>`,
+    };
+  }
+  function lockItem(D, id, ids, home) {
+    const it = D.items[id], i = ids.indexOf(id), n = ids.length, P = it.place;
+    const nav = (k) => (k >= 0 && k < n ? { href: `${home}/${ids[k]}`, title: D.items[ids[k]].name } : null);
+    const amap = (kw) => `https://uri.amap.com/search?keyword=${encodeURIComponent(kw)}&city=${encodeURIComponent("上海")}`;
+    const SURE = { 1: ["fb-near", "check-circle", "確か"], 2: ["fb-only", "question", "たぶん"], 3: ["fb-chain", "storefront", "店しだい"], 4: ["fb-hidden", "clock-counter-clockwise", "終わった"] };
+    const S = SURE[it.sure];
+    const words = (arr) => `<div class="lk-words">${arr.map((w) => `<span lang="zh-CN">${esc(w)}</span>`).join("")}</div>`;
+    const sec = (b) => `<section class="card"><h3>${esc(b.h)}</h3>${(b.p || []).map((t) => `<p>${esc(t)}</p>`).join("")}${b.list ? `<ul>${b.list.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}</section>`;
+    const far = P ? howFar(P) : "";
+    const basics = P ? `<table class="kv"><tr><th>住所</th><td>${esc(P.addr || "—")}</td></tr>${far ? `<tr><th>ホテルから</th><td>${far.replace(/^ホテルから/, "")}（目安）</td></tr>` : ""}${P.hours ? `<tr><th>営業時間</th><td>${esc(P.hours)}</td></tr>` : ""}</table>` : "";
+    const src = it.src?.length ? `<ul class="lk-src">${it.src.map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a></li>`).join("")}</ul><div class="tiny">2026/12/2 に確かめました。</div>` : "";
+    return {
+      title: D.title, actions: "",
+      html: `${crumb(home, "目次", `${i + 1} / ${n}`)}
+      ${pageHead({ color: it.color, icon: it.icon, kicker: D.kicker, title: it.name, lead: it.short })}
+      ${S ? `<div class="fc-badges" style="margin:14px 0 2px"><span class="fb ${S[0]}"><i class="ph ph-${S[1]}"></i>${S[2]}</span> <span class="tiny">${esc(it.sureText)}</span></div>` : ""}
+      ${P ? `<div class="actions">
+        <button class="action" data-act="show-taxi" data-zh="${esc(P.zh)}" data-addr="${esc(P.addr || "")}" data-ja="${esc(P.ja)}" data-note="${esc(P.note || "")}"><i class="ph ph-taxi"></i> タクシーに見せる</button>
+        <a class="action" href="${amap(P.q || P.zh)}" target="_blank" rel="noopener"><i class="ph ph-map-trifold"></i> 高徳地図</a>
+        <a class="action" href="https://maps.apple.com/?q=${encodeURIComponent(P.q || P.zh)}&ll=${P.lat},${P.lng}" target="_blank" rel="noopener"><i class="ph ph-map-pin"></i> Appleマップ</a>
+      </div>` : it.find ? `<div class="actions"><a class="action" href="${amap(it.find)}" target="_blank" rel="noopener"><i class="ph ph-map-trifold"></i> 高徳地図で「${esc(it.find)}」を探す</a></div>` : ""}
+      ${(it.imgs || []).map((im) => `<figure class="lk-fig"><img src="${D.urls[im.i]}" alt="${esc(im.cap)}"><figcaption>${esc(im.cap)}<small>写真：${esc(im.by)}</small></figcaption></figure>`).join("")}
+      <div class="article">
+        ${(it.body || []).map(sec).join("")}
+        ${(it.brands || []).map((b) => `<section class="card"><h3>${esc(b.name)}</h3><p>${esc(b.text)}</p>${b.words ? words(b.words) : ""}</section>`).join("")}
+        ${it.words ? `<section class="card"><h3>看板や棚で探す文字</h3>${words(it.words)}</section>` : ""}
+      </div>
+      ${it.phrases ? `<p class="muted" style="margin:14px 2px 10px">タップすると全画面で大きく出ます。お店の人に見せてください。「中国語で読み上げる」で声でも伝えられます。</p>
+        ${it.phrases.map((p) => `<button class="list-btn" data-act="show-phrase" data-zh="${esc(p.zh)}" data-py="${esc(p.py)}" data-ja="${esc(p.ja)}"><div><div class="zh" lang="zh-CN">${esc(p.zh)}</div><div class="ja">${esc(p.ja)}・${esc(p.py)}</div></div></button>`).join("")}` : ""}
+      ${it.link ? `<a class="cta alt" href="${esc(it.link.href)}"><i class="ph ph-book-open-text"></i><span>${esc(it.link.t)}</span><i class="ph ph-caret-right"></i></a>` : ""}
+      ${basics || src ? `<div class="card acc-list">${basics ? accHtml(`<span class="acc-t"><b>基本情報</b><small>住所・ホテルから${P.hours ? "・営業時間" : ""}</small></span>`, basics) : ""}${src ? accHtml(`<span class="acc-t"><b>確かめた記事</b><small>${it.src.length}本</small></span>`, src) : ""}</div>` : ""}
+      ${pagerHtml(nav(i - 1), nav(i + 1), { href: home, title: "目次にもどる" })}`,
+    };
   }
 
   /* ---------------- 操作 ---------------- */

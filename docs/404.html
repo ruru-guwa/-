@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上海 2026</title>
+<script>
+  // しおりのページは「#/〇〇」で開く。「…/-/〇〇」のようにアドレスの後ろに言葉を打ったときも、しおりの「#/〇〇」へ移す
+  (function () {
+    var p = location.pathname, i = p.indexOf("/", 1), base = i > 0 ? p.slice(0, i + 1) : "/";
+    var rest = p.slice(base.length).replace(/\/+$/, "");
+    location.replace(base + (rest ? "#/" + rest : ""));
+  })();
+</script>
+</head>
+<body></body>
+</html>

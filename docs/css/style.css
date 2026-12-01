@@ -1087,6 +1087,16 @@ ul.timeline li b { color: var(--pri); }
 .fb-near, .fb-seen { background: var(--jade-soft); color: #00210b; }
 .fb-chain { background: var(--surf); color: var(--ink); }
 .fb-only { background: var(--peach); color: var(--peach-ink); }
+/* 合言葉のページ：写真・看板で探す文字・確かめた記事・動かない小さな地図（色は変数だけ。夜も変数で変わる） */
+.lk-fig { margin: 14px 0 0; }
+.lk-fig img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--line2); background: var(--surf); }
+.lk-fig figcaption { margin: 6px 2px 0; font-size: .82rem; line-height: 1.6; color: var(--sub); }
+.lk-fig figcaption small { display: block; font-size: .74rem; color: var(--faint); }
+.lk-words { display: flex; flex-wrap: wrap; gap: 6px; }
+.lk-words span { padding: 4px 12px; border-radius: 999px; background: var(--surf); color: var(--ink); font-weight: 700; }
+.lk-src li { margin: 4px 0; line-height: 1.6; }
+.lk-src a { color: var(--pri); text-decoration: underline; }
+.lk-map svg { touch-action: auto; cursor: default; }
 /* エリアで探す（2026/11/29）。見出しの面は押せないので平ら、中のボタン・チップは押せる */
 .fit small { margin-left: 2px; color: var(--sub); font-family: var(--num); font-weight: 600; }
 .fit.on small { color: inherit; }
