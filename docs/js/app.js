@@ -1766,7 +1766,6 @@
       ${(it.imgs || []).map((im) => `<figure class="lk-fig"><img src="${D.urls[im.i]}" alt="${esc(im.cap)}"><figcaption>${esc(im.cap)}<small>写真：${esc(im.by)}</small></figcaption></figure>`).join("")}
       <div class="article">
         ${(it.body || []).map(sec).join("")}
-        ${(it.brands || []).map((b) => `<section class="card"><h3>${esc(b.name)}</h3><p>${esc(b.text)}</p>${b.words ? words(b.words) : ""}</section>`).join("")}
         ${it.words ? `<section class="card"><h3>看板や棚で探す文字</h3>${words(it.words)}</section>` : ""}
       </div>
       ${it.phrases ? `<p class="muted" style="margin:14px 2px 10px">タップすると全画面で大きく出ます。お店の人に見せてください。「中国語で読み上げる」で声でも伝えられます。</p>
