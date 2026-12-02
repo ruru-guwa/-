@@ -29,6 +29,7 @@
     musts: store.get("musts", []),      // 行きたい場所 ["spot:bund", "find:chagee", ...]。最初は空で、4人で選んで入れる
     read: store.get("read", {}),        // 開いた章・ページ（どこまで見たか） { "s:bund:2": 1, ... }
     last: store.get("last", null),      // 最後に読んだ章 { k: "s"|"a", id, i }（ホームの「つづきから読む」）
+    ate: store.get("ate", []),          // 料理図鑑で「食べた」料理 ["xiaolongbao", ...]（2026/12/3）
   };
   const save = (k) => store.set(k, state[k]);
   if (store.get("rateV", 0) < 2) { save("rate"); store.set("rateV", 2); }
@@ -171,8 +172,8 @@
     // ディズニーの解説と攻略ガイドも「ディズニー」のタブの中として扱う。予定はホームから開く
     if (p === "disney" || (p === "spot" && parts[1] === "disney") || (p === "article" && parts[1] === "disneyguide")) return "disney";
     if (["map"].includes(p)) return "map";
-    if (["search", "spot", "article", "term", "find", "reads"].includes(p)) return "search";
-    if (["tools", "favs"].includes(p)) return "tools";
+    if (["search", "spot", "article", "term", "find", "reads", "dish", "old"].includes(p)) return "search";
+    if (["tools", "favs", "apps"].includes(p)) return "tools";
     return "home";
   }
 
@@ -851,7 +852,7 @@
      目次 → 1ページずつ（読んだら✓。キーは d:app:id）。中身は disney.js の DISNEY.app。
      アプリに出る英語は [Map] → 枠つきの英語（.en-ui）。このしおりでは押せないので平ら */
   const appText = (s) => esc(s)
-    .replace(/\[\[(\w+):([^|\]]+)\|([^\]]+)\]\]/g, (_, t, id, label) => `<a class="wl" href="#/${t}/${id}">${label}</a>`)
+    .replace(/\[\[(\w+):([^|\]]*)\|([^\]]+)\]\]/g, (_, t, id, label) => `<a class="wl" href="#/${t}${id ? `/${id}` : ""}">${label}</a>`) // [[dish:|料理図鑑]] のように id なしは入口へ
     .replace(/\[([^[\]]+)\]/g, `<span class="en-ui" lang="en">$1</span>`)
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
   const appBlock = ([t, v]) => {
@@ -863,6 +864,9 @@
     if (t === "tabs") return `<div class="app-tabs">${v.map(([en, ic, ja]) => `<div class="at"><i class="ph ph-${ic}"></i><b lang="en">${esc(en)}</b><small>${esc(ja).replace(/\n/g, "<br>")}</small></div>`).join("")}</div>`;
     if (t === "tip") return `<div class="dz-tip">${appText(v)}</div>`;
     if (t === "warn") return `<div class="app-warn"><i class="ph ph-warning-circle"></i><span>${appText(v)}</span></div>`;
+    // アプリの使い方（apps.js）だけ：運転手さんに送る文（コピー／大きく見せる）と、検索に貼りつける中国語（コピー）。中国語は見せる画面だけに出す
+    if (t === "msg") { const [zh, py, ja] = v; return `<div class="app-msg"><p>${esc(ja)}</p><div class="am-btns"><button class="btn" data-act="copy-zh" data-zh="${esc(zh)}"><i class="ph ph-copy"></i> 中国語をコピー</button><button class="btn" data-act="show-phrase" data-zh="${esc(zh)}" data-py="${esc(py)}" data-ja="${esc(ja)}"><i class="ph ph-arrows-out"></i> 大きく見せる</button></div></div>`; }
+    if (t === "copy") { const [zh, what] = v; return `<button class="btn app-copy" data-act="copy-zh" data-zh="${esc(zh)}"><i class="ph ph-copy"></i> ${esc(what)}をコピー</button>`; }
     return "";
   };
   // 検索用の文字（印を外す）
@@ -896,6 +900,61 @@
         <p class="foot-note">${esc(A.checked)}</p>`,
     };
   }
+
+  /* ---------------- 中国で使うアプリの使い方（#/apps。2026/12/3 りゅうさんの希望） ----------------
+     入口（4人全員／りゅう・ももだけ）→ アプリの目次（#/apps/alipay）→ 1ページずつ（#/apps/alipay/pay。読んだ印 ap:alipay:pay）。
+     中身は apps.js の APPS。書き方はディズニーの公式アプリの使い方と同じ（appBlock） */
+  const APP_BY = Object.fromEntries(APPS.list.map((a) => [a.id, a]));
+  const apProg = (a) => ({ done: a.chapters.filter((c) => isRead(`ap:${a.id}:${c.id}`)).length, total: a.chapters.length });
+  const progRow = (href, icon, color, title, sub, p) => `<a class="rrow" href="${href}"><span class="rr-thumb c-${color}"><i class="ph ph-${icon}"></i></span>
+      <span class="rr-body"><b>${esc(title)}</b><small>${esc(sub)}</small>
+      <span class="rr-prog"><span class="bar"><i style="width:${Math.round((p.done / p.total) * 100)}%"></i></span><em>${p.done >= p.total ? "読んだ" : `${p.done}/${p.total}`}</em></span></span>
+      <i class="ph ph-caret-right mr-go"></i></a>`;
+  PAGES.apps = (args) => {
+    const a = APP_BY[args[0]];
+    if (args[0] && !a) return notFound;
+    if (!a) { // 入口
+      const row = (x) => progRow(`#/apps/${x.id}`, x.icon, x.color, x.name, x.sub, apProg(x));
+      const dz = DISNEY.app.chapters, dzP = { done: dz.filter((c) => isRead(`d:app:${c.id}`)).length, total: dz.length };
+      return {
+        title: "アプリの使い方",
+        html: `${pageHead({ color: "teal", icon: "device-mobile", kicker: "便利ツール", title: "アプリの使い方", lead: "中国で使うアプリを、1つずつ。何に使う・どこを押す・困ったら。日本にいるうちに一度読んで、準備の要るものは済ませておく。" })}
+        <div class="label-s">4人全員</div>
+        <div class="card menu">${APPS.list.filter((x) => x.who === "all").map(row).join("")}</div>
+        <div class="label-s">りゅう・ももだけ</div>
+        <div class="card menu">${APPS.list.filter((x) => x.who === "two").map(row).join("")}${progRow("#/disney/app", "castle-turret", "rose", "ディズニー公式アプリ", "12/11の待ち時間・スタンバイパス", dzP)}</div>
+        <div class="label-s">使い方のページのないアプリ</div>
+        <section class="card app-notes">${APPS.notes.map(([who, name, text]) => `<div class="an-row"><span class="an-who">${esc(who)}</span><b>${esc(name)}</b><p>${appText(text)}</p></div>`).join("")}</section>
+        <p class="foot-note">${esc(APPS.checked)}</p>`,
+      };
+    }
+    const ch = a.chapters, hub = `#/apps/${a.id}`;
+    const go = (j) => ch[j] && { href: `${hub}/${ch[j].id}`, title: ch[j].title };
+    if (args[1] != null) { // 1ページずつ
+      const i = ch.findIndex((c) => c.id === args[1]);
+      if (i < 0) return notFound;
+      const c = ch[i];
+      markRead(`ap:${a.id}:${c.id}`);
+      return {
+        title: "アプリの使い方",
+        html: `${crumb(hub, a.short, `${i + 1} / ${ch.length}`)}<h2 class="sub-h">${esc(c.title)}</h2>
+          <div class="app-ch">${c.body.map(appBlock).join("")}</div>
+          ${c.src ? `<p class="foot-note">出典：${esc(c.src)}</p>` : ""}
+          ${pagerHtml(go(i - 1), go(i + 1), { href: hub, title: `${a.short}の目次へ` })}`,
+      };
+    }
+    // アプリの目次：「まず／日本にいるうちに／旅行中／困ったら」などに分けて並べる。番号は通し
+    const p = apProg(a), ni = ch.findIndex((c) => !isRead(`ap:${a.id}:${c.id}`));
+    const groups = [...new Set(ch.map((c) => c.group))];
+    return {
+      title: "アプリの使い方",
+      html: `${crumb("#/apps", "アプリの使い方")}
+        ${pageHead({ color: a.color, icon: a.icon, kicker: a.who === "all" ? "4人全員" : "りゅう・ももだけ", title: a.name, lead: a.lead })}
+        ${progressHtml(p, ni >= 0 ? { href: `${hub}/${ch[ni].id}`, title: `${ni + 1}. ${ch[ni].title}` } : null)}
+        ${groups.map((g) => `<div class="label-s">${esc(g)}</div><div class="card menu">${ch.map((c, k) => (c.group === g ? mrow({ href: `${hub}/${c.id}`, n: k + 1, title: c.title, sub: c.sub, read: isRead(`ap:${a.id}:${c.id}`) }) : "")).join("")}</div>`).join("")}
+        <p class="foot-note">${esc(APPS.checked)}</p>`,
+    };
+  };
 
   /* ---------------- スポット：目次 → 章ごとのページ ---------------- */
   PAGES.spot = (args) => {
@@ -955,6 +1014,9 @@
     const ni = nextUnread("s", id);
     const near = FINDS.filter((f) => f.id !== id && f.link !== hub && hasPos(f)).map((f) => ({ f, d: kmBetween(s.lat, s.lng, f.lat, f.lng) })).sort((a, b) => a.d - b.d).slice(0, 6).map((o) => o.f);
     const terms = Object.entries(TERMS).filter(([tid]) => s.sections.some((x) => x.html.includes(`term:${tid}|`)));
+    // 「近くの発見」の「〇〇の発見をすべて」。2026/12/3：定義がなく、解説の目次がどれも開けなかったのを直した
+    const myArea = AREA[placeArea({ id, lat: s.lat, lng: s.lng })];
+    const olds = OLD_PHOTOS.filter((o) => o.links.some(([h]) => h === hub)); // 100年前の写真（この解説へのリンクがあるもの）
     return {
       title: s.name, fav: `spot:${id}`,
       html: `
@@ -972,6 +1034,7 @@
         ${s.sections.map((x, i) => mrow({ href: `${hub}/${i}`, n: i + 1, title: x.h, sub: preview(x.html), read: isRead(`s:${id}:${i}`), meta: `${readMin(x.html)}分` })).join("")}
         ${mrow({ href: `${hub}/quiz`, icon: "question", title: `${s.name}クイズ`, sub: quizDone ? `${s.quiz.length}問中 ${quizRight}問正解` : `${s.quiz.length}問・4人で遊べる`, read: quizDone === s.quiz.length })}
       </div>
+      ${olds.length ? `<div class="section-title">100年前の${esc(s.name)} <small><a href="#/old">昔の写真をすべて ›</a></small></div><div class="hscroll old-strip">${olds.map(oldTile).join("")}</div>` : ""}
       ${opts.length ? `<div class="section-title">この場所が入る予定の候補</div><div class="card related">${opts.map((o) => `<a href="#/plan/${o.dayIndex}/${o.slot.id}">${esc(o.day.label)} ${esc(o.slot.title)}：${esc(o.title)}</a>`).join("")}</div>` : ""}
       ${near.length ? `<div class="section-title">近くの発見${myArea ? ` <small><a href="#/search?a=${myArea.id}">${esc(myArea.label)}の発見をすべて ›</a></small>` : ""}</div><div class="hscroll">${near.map(findCard).join("")}</div>` : ""}
       <div class="section-title">関係する読み物</div>
@@ -1055,6 +1118,109 @@
     };
   };
 
+  /* ---------------- 上海の料理図鑑（#/dish。2026/12/3 りゅうさんの希望） ----------------
+     目次（種類ごと・目安で絞れる）→ 1品ずつのページ（#/dish/id）。八角・パクチーの目安と、お店で見せる注文の画面（showDish）。
+     「食べた」は state.ate（このスマホにだけ保存）。図鑑のページに中国語は出さない（中国語は見せる画面だけ） */
+  const DISH_G = Object.fromEntries(DISH_GROUPS.map((g) => [g.id, g]));
+  const dishLv = (d) => Math.max(d.star, d.cil);
+  const ateOf = (id) => state.ate.includes(id);
+  const dishesOf = (findId) => DISHES.filter((d) => d.where.includes(findId));
+  const lvMark = (lv, iconOnly) => { const L = DISH_LV[lv]; return `<span class="lv ${L.cls}${iconOnly ? " sm" : ""}"><i class="ph ph-${L.icon}"></i>${iconOnly ? "" : L.label}</span>`; };
+  function dishRow(d) { // 目次の行：左に目安の印、右に「食べた」
+    const L = DISH_LV[dishLv(d)];
+    return `<a class="mrow dish-row ${L.cls}" href="#/dish/${d.id}">
+      <span class="mr-n"><i class="ph ph-${L.icon}"></i></span>
+      <span class="mr-body"><b>${esc(d.name)}</b><small>${esc(d.sub)}</small></span>
+      <span class="mr-meta">${ateOf(d.id) ? `<span class="ate-tag"><i class="ph ph-check"></i>食べた</span>` : `<span class="lv-tag">${L.label}</span>`}</span><i class="ph ph-caret-right mr-go"></i></a>`;
+  }
+  PAGES.dish = (args, q) => {
+    if (args[0]) return dishPage(args[0]);
+    const lvF = ["0", "1", "2"].includes(q.get("lv")) ? +q.get("lv") : null;
+    const list = DISHES.filter((d) => lvF == null || dishLv(d) === lvF);
+    const ateN = DISHES.filter((d) => ateOf(d.id)).length;
+    const segs = [[null, "すべて", DISHES.length], ...DISH_LV.map((L) => [L.id, L.label, DISHES.filter((d) => dishLv(d) === L.id).length])];
+    return {
+      title: "上海の料理図鑑",
+      html: `${pageHead({ color: "jade", icon: "bowl-food", kicker: "発見", title: "上海の料理図鑑", lead: `上海で出会う${DISHES.length}の料理。八角・パクチーが入りやすいかの目安と、お店で見せる注文の画面つき。` })}
+      <div class="prog"><div class="prog-top"><span>食べた <b>${ateN}</b> / ${DISHES.length}</span>${ateN >= DISHES.length ? `<span class="prog-done"><i class="ph ph-check-circle"></i> 全部食べました</span>` : ""}</div>
+        <span class="bar"><i style="width:${Math.round((ateN / DISHES.length) * 100)}%"></i></span></div>
+      <section class="card lv-legend">${DISH_LV.map((L) => `<div>${lvMark(L.id)}<span>${esc(L.text)}</span></div>`).join("")}
+        <p class="tiny">目安です。店や作り方によって違うので、心配なときは料理のページの「お店で見せる」で聞きます。</p></section>
+      <div class="seg seg-full dish-seg">${segs.map(([v, l, n]) => `<a class="${lvF === v ? "on" : ""}" href="#/dish${v == null ? "?keep=1" : `?lv=${v}&keep=1`}">${l}<small>${n}</small></a>`).join("")}</div>
+      ${DISH_GROUPS.map((g) => { const ds = list.filter((d) => d.g === g.id); return ds.length ? `<div class="section-title">${esc(g.label)} <small>${ds.length}品</small></div><div class="card menu">${ds.map(dishRow).join("")}</div>` : ""; }).join("")}
+      <p class="tiny">「食べた」の印は、このスマホにだけ保存されます。</p>`,
+    };
+  };
+  function dishPage(id) {
+    const i = DISHES.findIndex((d) => d.id === id);
+    if (i < 0) return notFound;
+    const d = DISHES[i], g = DISH_G[d.g], lv = dishLv(d), L = DISH_LV[lv], ate = ateOf(d.id);
+    markRead(`dish:${d.id}`);
+    const nav = (k) => (DISHES[k] ? { href: `#/dish/${DISHES[k].id}`, title: DISHES[k].name } : null);
+    const finds = d.where.map((w) => FINDS.find((f) => f.id === w)).filter(Boolean);
+    const mark = (label, v) => `<div class="dm-row ${DISH_LV[v].cls}"><span class="dm-k">${label}</span>${lvMark(v, true)}<b>${DISH_MARK[v]}</b></div>`;
+    return {
+      title: d.name,
+      html: `${crumb("#/dish", "料理図鑑", `${i + 1} / ${DISHES.length}`)}
+      ${pageHead({ color: g.color, icon: g.icon, kicker: g.label, title: d.name, lead: d.sub })}
+      <section class="card dish-marks"><div class="dm-head ${L.cls}">${lvMark(lv)}<span>${esc(L.text)}</span></div>
+        ${mark("八角", d.star)}${mark("パクチー", d.cil)}
+        <p class="dm-why">${esc(d.why)}</p></section>
+      ${d.noShow ? "" : `<button class="cta dish-order" data-act="show-dish" data-id="${d.id}"><i class="ph ph-hand-pointing"></i> お店で見せる：この料理を頼む</button>`}
+      <button class="ate-btn ${ate ? "on" : ""}" data-act="ate" data-id="${d.id}" aria-pressed="${ate}"><i class="ph ph-${ate ? "check-circle" : "circle"}"></i>${ate ? "食べた！" : "食べたら押す"}</button>
+      <div class="article">
+        <section class="card"><h3>どんな料理</h3>${d.about}</section>
+        ${d.tips?.length ? `<section class="card"><h3>食べ方・頼み方のコツ</h3><ul>${d.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>` : ""}
+      </div>
+      ${finds.length ? `<div class="section-title">ここで食べられる</div><div class="card list-card">${finds.map(findRow).join("")}</div>` : ""}
+      ${pagerHtml(nav(i - 1), nav(i + 1), { href: "#/dish", title: "図鑑の目次にもどる" })}`,
+    };
+  }
+
+  /* ---------------- 100年前の上海（#/old。2026/12/3 りゅうさんの希望「昔の上海と見くらべる」） ----------------
+     1927年の写真集の写真の一覧（#/old）→ 1枚ずつのページ（#/old/id）。見た写真には✓（old:id）。写真はタップで大きく（showPhoto） */
+  function oldTile(o) {
+    const seen = isRead(`old:${o.id}`);
+    return `<a class="old-tile" href="#/old/${o.id}"><span class="ot-img"><img src="${o.thumb}" alt="" loading="lazy"></span><b>${esc(o.title)}</b><small>${esc(o.place)}</small>${seen ? `<i class="ph ph-check ot-read" aria-label="見た"></i>` : ""}</a>`;
+  }
+  PAGES.old = (args) => {
+    if (args[0]) return oldPage(args[0]);
+    const seen = OLD_PHOTOS.filter((o) => isRead(`old:${o.id}`)).length;
+    const next = OLD_PHOTOS.find((o) => !isRead(`old:${o.id}`));
+    return {
+      title: "100年前の上海",
+      html: `${pageHead({ color: "gold", icon: "camera", kicker: "発見", title: "100年前の上海", lead: `${OLD_BOOK.year}年に上海で出た写真集の写真${OLD_PHOTOS.length}枚。同じ場所に立って、今と見くらべる。` })}
+      <div class="prog"><div class="prog-top"><span>見た <b>${seen}</b> / ${OLD_PHOTOS.length}</span>${seen >= OLD_PHOTOS.length ? `<span class="prog-done"><i class="ph ph-check-circle"></i> 全部見ました</span>` : ""}</div>
+        <span class="bar"><i style="width:${Math.round((seen / OLD_PHOTOS.length) * 100)}%"></i></span>
+        ${next ? `<a class="cont" href="#/old/${next.id}"><i class="ph ph-${seen ? "play-circle" : "camera"}"></i><span><small>${seen ? "つづきから見る" : "最初から見る"}</small><b>${esc(next.title)}</b></span><i class="ph ph-caret-right"></i></a>` : ""}</div>
+      <div class="old-grid">${OLD_PHOTOS.map(oldTile).join("")}</div>
+      <p class="tiny" style="margin-top:12px">写真：『${esc(OLD_BOOK.title)}』（${OLD_BOOK.year}年、${esc(OLD_BOOK.by)}）より。${esc(OLD_BOOK.license)}を、Wikimedia Commons から使っています。しおりの中に入れてあるので、中国でもネットがなくても見られます。</p>`,
+    };
+  };
+  function oldPage(id) {
+    const i = OLD_PHOTOS.findIndex((o) => o.id === id);
+    if (i < 0) return notFound;
+    const o = OLD_PHOTOS[i];
+    markRead(`old:${o.id}`);
+    const nav = (k) => (OLD_PHOTOS[k] ? { href: `#/old/${OLD_PHOTOS[k].id}`, title: OLD_PHOTOS[k].title } : null);
+    return {
+      title: o.title,
+      html: `${crumb("#/old", "100年前の上海", `${i + 1} / ${OLD_PHOTOS.length}`)}
+      <figure class="old-fig"><button class="old-zoom" data-act="photo" data-src="${o.file}" aria-label="写真を大きく見る"><img src="${o.file}" alt="${esc(o.title)}（${OLD_BOOK.year}年）" width="${o.w}" height="${o.h}"></button>
+        <figcaption><span><b>${OLD_BOOK.year}年</b>・${esc(o.place)}</span><span><i class="ph ph-magnifying-glass-plus"></i> タップで大きく</span></figcaption></figure>
+      <h2 class="sub-h">${esc(o.title)}</h2>
+      <p class="old-lead">${esc(o.lead)}</p>
+      <div class="article">
+        <section class="card"><h3>写っているもの</h3><ul>${o.look.map((x) => `<li>${x}</li>`).join("")}</ul></section>
+        <section class="card"><h3>今は</h3>${o.now}</section>
+        <section class="card"><h3>見くらべる場所</h3><p>${esc(o.stand)}</p></section>
+      </div>
+      ${o.links.map(([h, t]) => `<a class="cta alt" href="${h}"><i class="ph ph-${h.startsWith("#/map") ? "map-trifold" : "book-open-text"}"></i><span>${esc(t)}</span><i class="ph ph-caret-right"></i></a>`).join("")}
+      <p class="tiny">写真：『${esc(OLD_BOOK.title)}』（${OLD_BOOK.year}年）の${o.plate}枚目。${esc(OLD_BOOK.license)}。</p>
+      ${pagerHtml(nav(i - 1), nav(i + 1), { href: "#/old", title: "写真の一覧にもどる" })}`,
+    };
+  }
+
   /* ---------------- 発見の詳しいページ（「もっと詳しく」はタップで開く） ---------------- */
   PAGES.find = (args) => {
     const f = FINDS.find((x) => x.id === args[0]);
@@ -1096,6 +1262,8 @@
         ${f.tips?.length ? accHtml(`<span class="acc-t"><b>楽しみ方のコツ</b><small>${f.tips.length}つ</small></span>`, list(f.tips)) : ""}
       </div>
       <p class="tiny">見出しをタップすると開きます。</p>
+      ${dishesOf(f.id).length ? `<div class="section-title">ここで食べられる料理 <small><a href="#/dish">料理図鑑 ›</a></small></div><div class="card menu">${dishesOf(f.id).map(dishRow).join("")}</div>` : ""}
+      ${OLD_PHOTOS.filter((o) => o.links.some(([h]) => h === `#/find/${f.id}`)).map((o) => `<a class="cta alt" href="#/old/${o.id}"><i class="ph ph-camera"></i><span>100年前のこの場所<br><b>${esc(o.title)}（${OLD_BOOK.year}年）</b></span><i class="ph ph-caret-right"></i></a>`).join("")}
       ${near.length ? `<div class="section-title">近くの発見${myArea ? ` <small><a href="#/search?a=${myArea.id}">${esc(myArea.label)}の発見をすべて ›</a></small>` : ""}</div><div class="hscroll">${near.map(findCard).join("")}</div>` : ""}
       ${same.length ? `<div class="section-title">ほかの「${esc(c.label)}」 <small><a href="#/search?c=${f.cat}">すべて ›</a></small></div><div class="hscroll">${same.map(findCard).join("")}</div>` : ""}
       <button class="dice" data-act="random" style="margin-top:18px"><i class="ph ph-shuffle"></i> ほかのものをランダムで発見する</button>`,
@@ -1111,6 +1279,9 @@
     DISNEY.rides.forEach((r) => items.push({ type: "ディズニー", cls: "rose", href: `#/disney/ride/${r.id}`, title: r.name, sub: r.text, text: [r.name, r.zh, r.text, r.look, r.note, r.tip || "", "ディズニー 乗り物 アトラクション"].join(" "), facets: ["ディズニー"] }));
     DISNEY.shows.forEach((s) => items.push({ type: "ディズニー", cls: "rose", href: `#/disney/shows?o=${s.id}`, title: s.name, sub: s.text, text: [s.name, s.zh, s.text, s.place, s.when, "ディズニー ショー パレード"].join(" "), facets: ["ディズニー"] }));
     DISNEY.app.chapters.forEach((c) => items.push({ type: "ディズニー", cls: "rose", href: `#/disney/app/${c.id}`, title: `アプリの使い方：${c.title}`, sub: c.sub, text: [c.title, c.sub, appPlain(c), "ディズニー 公式アプリ アプリ 使い方 英語"].join(" "), facets: ["ディズニー"] }));
+    APPS.list.forEach((a) => a.chapters.forEach((c) => items.push({ type: "アプリ", cls: "gray", href: `#/apps/${a.id}/${c.id}`, title: `${a.short}：${c.title}`, sub: c.sub, text: [a.name, c.title, c.sub, appPlain(c), "アプリ 使い方"].join(" "), facets: [] })));
+    DISHES.forEach((d) => items.push({ type: "料理図鑑", cls: "jade", href: `#/dish/${d.id}`, title: d.name, sub: d.sub, text: [d.name, d.sub, d.why, strip(d.about), ...(d.tips || []), "料理 食べ物 図鑑 八角 パクチー"].join(" "), facets: ["食べる"] }));
+    OLD_PHOTOS.forEach((o) => items.push({ type: "昔の写真", cls: "", href: `#/old/${o.id}`, title: `100年前の上海：${o.title}`, sub: o.lead, text: [o.title, o.place, o.lead, ...o.look.map(strip), strip(o.now), o.stand, "昔 写真 1927年 100年前 歴史"].join(" "), facets: ["歴史"] }));
     allOptions().forEach((o) => items.push({ type: "予定の候補", cls: "jade", href: `#/plan/${o.dayIndex}/${o.slot.id}`, title: o.title, sub: `${o.day.label} ${o.slot.title}・${o.why || ""}`, text: [o.title, o.why, o.look, o.move].join(" "), facets: o.tags || [] }));
     [["タクシーに見せる", "#/tools/taxi", "行き先を中国語で大きく表示"], ["お店で見せる", "#/tools/phrase", "パクチー抜き・八角抜き 不要香菜"], ["為替の計算", "#/tools/rate", "人民元 円 換算"], ["緊急連絡先", "#/tools/emergency", "警察 救急 総領事館"], ["持ち物・準備チェック", "#/tools/check", "持ち物 準備 Alipay eSIM"]]
       .forEach(([t, h, x]) => items.push({ type: "ツール", cls: "gray", href: h, title: t, sub: x, text: t + " " + x, facets: [] }));
@@ -1174,6 +1345,10 @@
           <span class="sc-num"><b>${seenN}</b><small>/ ${FINDS.length}</small></span>
           <span class="sc-body"><b>見た発見</b><span class="bar"><i style="width:${Math.round((seenN / FINDS.length) * 100)}%"></i></span><small>まだ見ていない ${FINDS.length - seenN} 件を一覧で見る</small></span>
           <i class="ph ph-caret-right"></i></a>
+        <div style="margin-top:10px">${tilesHtml([
+          { href: "#/dish", icon: "bowl-food", label: "上海の料理図鑑", sub: `八角・パクチーの目安つき・食べた ${DISHES.filter((d) => ateOf(d.id)).length}/${DISHES.length}`, color: "jade" },
+          { href: "#/old", icon: "camera", label: "100年前の上海", sub: `昔の写真と今を見くらべる・${OLD_PHOTOS.length}枚`, color: "gold" },
+        ])}</div>
         ${(() => { const c = continueItem(); return c ? `<a class="nextup cont-home" href="${c.href}"><span class="nu-ic"><i class="ph ph-play-circle"></i></span><span class="nu-body"><small>つづきから読む ・ ${esc(c.name)}</small><b>${esc(c.title)}</b></span><i class="ph ph-caret-right"></i></a>` : ""; })()}
         <div class="section-title">今日の発見 <small>毎日入れかわる</small></div>
         <div class="hscroll">${dailyPicks().map(findCard).join("")}</div>
@@ -1445,12 +1620,18 @@
     const t = (href, ic, b, s) => `<a class="tool" href="${href}"><span class="ic"><i class="ph ph-${ic}"></i></span><b>${b}</b><small>${s}</small></a>`;
     return {
       title: "便利ツール",
-      html: `<div class="section-title" style="margin-top:6px">旅行中によく使う</div>
+      html: `<a class="tool wide" href="#/apps"><span class="ic"><i class="ph ph-device-mobile"></i></span><b>アプリの使い方</b><small>Alipay・DiDi・高徳地図・翻訳アプリ。何に使う・どこを押す・困ったら</small></a>
+      <div class="section-title" style="margin-top:6px">旅行中によく使う</div>
       <div class="toolgrid">
         ${t("#/tools/taxi", "taxi", "タクシーに見せる", "行き先を中国語で大きく表示")}
         ${t("#/tools/phrase", "bowl-food", "お店で見せる", "パクチー抜き・八角抜きなど")}
         ${t("#/tools/rate", "currency-cny", "為替の計算", `1元 ≒ ${state.rate}円`)}
         ${t("#/tools/emergency", "siren", "緊急連絡先", "警察・救急・総領事館")}
+      </div>
+      <div class="section-title">食べる・見くらべる</div>
+      <div class="toolgrid">
+        ${t("#/dish", "bowl-food", "上海の料理図鑑", "八角・パクチーの目安と、頼む画面")}
+        ${t("#/old", "camera", "100年前の上海", "昔の写真と今を見くらべる")}
       </div>
       <div class="section-title">準備と楽しみ</div>
       <div class="toolgrid">
@@ -1476,7 +1657,8 @@
       title: "タクシーに見せる",
       html: `<p class="muted">タップすると全画面で、運転手さんへの「こんにちは。DiDiで呼んだ車です。〇〇までお願いします。ありがとうございます」と行き先・住所が中国語で大きく出ます。その場で乗ったタクシーのときは、画面の下で切りかえます。「中国語で読み上げる」を押すと、同じ文を声でも伝えられます。</p>
       ${TAXI.map((t) => `<button class="list-btn" ${taxiAttrs(t)}><div><div class="zh">${esc(t.zh)}</div><div class="ja">${esc(t.ja)}</div></div></button>`).join("")}
-      <div class="card muted" style="font-size:.85rem">タクシーはDiDi（滴滴）アプリで前もって呼ぶ前提。4人＋荷物のときは大きめの車を選びます。</div>`,
+      <div class="card muted" style="font-size:.85rem">タクシーはDiDi（滴滴）アプリで前もって呼ぶ前提。4人＋荷物のときは大きめの車を選びます。</div>
+      <a class="cta alt" href="#/apps/didi" style="margin-top:12px"><i class="ph ph-taxi"></i><span>Alipayの中のDiDiで呼ぶ<br><b>DiDiの使い方</b></span><i class="ph ph-caret-right"></i></a>`,
     }),
     phrase: (cat) => { // 種類ごとのタブで切りかえる（食事・タクシー・困った…）
       const cats = [...new Set(PHRASES.map((p) => p.cat))];
@@ -1485,7 +1667,8 @@
         title: "お店で見せる",
         html: `<div class="seg seg-full">${cats.map((c) => `<a class="${c === cur ? "on" : ""}" href="#/tools/phrase/${encodeURIComponent(c)}?keep=1">${c}<small>${PHRASES.filter((p) => p.cat === c).length}</small></a>`).join("")}</div>
         <p class="muted" style="margin:0 2px 10px">タップすると全画面で大きく表示されます。お店の人に画面を見せてください。「中国語で読み上げる」で声でも伝えられます。どれも「请（どうぞ）」「麻烦您（お手数ですが）」「谢谢（ありがとう）」などをつけた丁寧な言い方です。</p>
-        ${PHRASES.filter((p) => p.cat === cur).map((p) => `<button class="list-btn" data-act="show-phrase" data-zh="${esc(p.zh)}" data-py="${esc(p.py)}" data-ja="${esc(p.ja)}"><div><div class="zh">${esc(p.zh)}</div><div class="ja">${esc(p.ja)}・${esc(p.py)}</div></div></button>`).join("")}`,
+        ${PHRASES.filter((p) => p.cat === cur).map((p) => `<button class="list-btn" data-act="show-phrase" data-zh="${esc(p.zh)}" data-py="${esc(p.py)}" data-ja="${esc(p.ja)}"><div><div class="zh">${esc(p.zh)}</div><div class="ja">${esc(p.ja)}・${esc(p.py)}</div></div></button>`).join("")}
+        ${cur === "食事" ? `<a class="cta alt" href="#/dish" style="margin-top:14px"><i class="ph ph-bowl-food"></i><span>料理の名前で頼むときは<br><b>上海の料理図鑑</b></span><i class="ph ph-caret-right"></i></a>` : ""}`,
       };
     },
     rate: () => ({
@@ -1552,7 +1735,7 @@
       html: `<div class="card"><b>画面の色</b><div class="tiny" style="margin-top:2px">夜は「夜」にすると、暗い画面でまぶしくありません。「タクシーに見せる」「お店で見せる」の画面は、相手が読みやすいように白のままです</div><div class="seg" style="margin:8px 0 0">${[["light", "白"], ["dark", "夜"], ["auto", "スマホに合わせる"]].map(([v, l]) => `<button class="${state.theme === v ? "on" : ""}" data-act="theme" data-v="${v}" aria-pressed="${state.theme === v}">${l}</button>`).join("")}</div></div>
       <div class="card"><b>文字の大きさ</b><div class="seg" style="margin:8px 0 0"><button class="${!state.large ? "on" : ""}" data-act="large" data-v="0">ふつう</button><button class="${state.large ? "on" : ""}" data-act="large" data-v="1">大きめ</button></div></div>
       <div class="card"><b>選んだ予定をリセット</b><div style="margin-top:8px"><button class="btn" data-act="reset-sel">すべての選択を消す</button></div></div>
-      <div class="card"><b>読んだ印をリセット</b><div class="tiny" style="margin-top:2px">解説・読み物の✓と、発見の「見た」を消します</div><div style="margin-top:8px"><button class="btn" data-act="reset-read">読んだ印を消す</button></div></div>`,
+      <div class="card"><b>読んだ印をリセット</b><div class="tiny" style="margin-top:2px">解説・読み物の✓と、発見・料理図鑑・昔の写真の「見た」を消します（料理図鑑の「食べた」は消しません）</div><div style="margin-top:8px"><button class="btn" data-act="reset-read">読んだ印を消す</button></div></div>`,
     }),
   };
 
@@ -1666,6 +1849,72 @@
       ${py ? `<div class="py">${esc(py)}</div>` : ""}${sayBtn(st.speaking)}<div class="ja">${esc(ja)}</div>
       <div class="hint">画面をタップすると閉じます</div>`;
     });
+  }
+
+  /* 料理図鑑の「お店で見せる」（2026/12/3）：あいさつ＋「〇〇を〇つ頼みたいです」＋（お願い）＋お礼。
+     数（1〜4）・種類（variants）・八角とパクチーのお願いを、画面の下で切りかえる。お願いは、目安が「安心」以外なら最初からつける */
+  const NUM_ZH = ["", "一", "两", "三", "四"];
+  function showDish(id) {
+    const d = DISHES.find((x) => x.id === id);
+    if (!d) return;
+    openShow("show taxi-show dish-show", (st) => {
+      if (st.n == null) { st.n = 1; st.v = 0; st.note = d.star > 0 || d.cil > 0; }
+      const v = d.variants ? d.variants[st.v] : null;
+      const zh = v ? v[0] : d.zh, py = v ? v[1] : d.py;
+      const byNum = !d.amount && !d.noQty && !d.pot;
+      const qtyZh = d.amount ? d.amount[0] : byNum ? `${NUM_ZH[st.n]}${d.unit}` : "";
+      const verb = d.pot ? "我们想要" : d.buy ? "我们想买" : "我们想点";
+      const asks = st.note ? ["我们吃不了香菜和八角。", ...(d.star ? ["请问，这个里面有八角吗？"] : []), ...(d.cil ? ["麻烦不要放香菜。"] : [])] : [];
+      st.say = () => `您好！${verb}${qtyZh}${zh}。${asks.join("")}谢谢！`;
+      const jaUnit = d.jaUnit || "つ";
+      const jaName = v && !d.pot ? `${d.name.replace(/（[^）]*）$/, "")}（${v[2]}）` : d.name;
+      const jaQty = d.amount ? d.amount[1] : byNum ? `${st.n}${jaUnit}` : "";
+      const ja = `こんにちは。${d.pot ? `鍋のスープは「${v[2]}」でお願いします。` : `「${jaName}」を${jaQty}${d.buy ? "ください" : "お願いします"}。`}`
+        + (st.note ? `私たちはパクチーと八角が食べられません。${d.star ? "これに八角は入っていますか？" : ""}${d.cil ? "パクチーは入れないでください。" : ""}` : "") + "ありがとうございます。";
+      const segBtns = (label, key, opts, cur) => `<div class="seg ts-mode" role="group" aria-label="${label}">${opts.map(([val, text]) => `<button class="${cur === val ? "on" : ""}" data-${key}="${val}" aria-pressed="${cur === val}">${text}</button>`).join("")}</div>`;
+      return `<button class="iconbtn close" aria-label="閉じる">${IC.close}</button>
+      <div class="ts-wrap">
+        <div class="ts-zh" lang="zh-CN">
+          <p class="ts-line">您好！</p>
+          <p class="ts-line">${verb}：</p>
+          <div class="zh${[...zh].length > 5 ? " long" : ""}">${esc(zh)}</div>
+          <div class="py" lang="zh-Latn">${esc(py)}</div>
+          ${qtyZh ? `<div class="ds-qty">${esc(qtyZh)}</div>` : ""}
+          ${asks.length ? `<div class="ds-ask">${asks.map((t) => `<p class="ts-line">${esc(t)}</p>`).join("")}</div>` : ""}
+          <p class="ts-line ts-thanks">谢谢！</p>
+        </div>
+        ${sayBtn(st.speaking)}
+        <div class="ja">${esc(ja)}</div>
+        <div class="ds-ctrl">
+          ${d.variants ? segBtns("種類", "v", d.variants.map((x, k) => [k, x[2]]), st.v) : ""}
+          ${byNum ? segBtns("数", "n", [1, 2, 3, 4].map((k) => [k, `${k}${jaUnit}`]), st.n) : ""}
+          ${segBtns("八角・パクチーのお願い", "note", [[1, "お願いもそえる"], [0, "料理の名前だけ"]], st.note ? 1 : 0)}
+        </div>
+        <div class="ts-hint">画面をタップすると閉じます</div>
+      </div>`;
+    }, (e, st, reset) => {
+      const b = e.target.closest("[data-n], [data-v], [data-note]");
+      if (!b) return false;
+      if (b.dataset.n) st.n = +b.dataset.n;
+      if (b.dataset.v) st.v = +b.dataset.v;
+      if (b.dataset.note) st.note = b.dataset.note === "1";
+      reset();
+      return true;
+    });
+  }
+  // 中国語をコピーする（アプリの使い方：DiDi のメッセージや検索に貼りつける）。使えないブラウザでは、選んでコピーする昔のやり方で
+  function copyText(text) {
+    const done = () => toast("コピーしました。アプリの入力欄に貼りつけます");
+    const old = () => { const t = document.createElement("textarea"); t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch {} t.remove(); ok ? done() : toast("コピーできませんでした"); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+  }
+  // 100年前の写真を画面いっぱいに（2本の指で広げられる。どこかを押すと閉じる）
+  function showPhoto(src) {
+    const el = document.createElement("div");
+    el.className = "photo-show";
+    el.innerHTML = `<button class="iconbtn close" aria-label="閉じる">${IC.close}</button><img src="${esc(src)}" alt=""><div class="ps-hint">2本の指で広げると、もっと大きくなります。スマホを横にしても大きく見られます。<br>画面を押すと閉じます</div>`;
+    el.addEventListener("click", () => el.remove());
+    document.body.appendChild(el);
   }
 
   /* ---------------- 合言葉のページ ----------------
@@ -1796,6 +2045,14 @@
     else if (a === "jump") { e.preventDefault(); const t = document.getElementById(el.dataset.to); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - 70, behavior: "smooth" }); }
     else if (a === "show-taxi") { showTaxi(el.dataset); }
     else if (a === "show-phrase") { showBig(el.dataset); }
+    else if (a === "show-dish") { showDish(el.dataset.id); }
+    else if (a === "copy-zh") { copyText(el.dataset.zh); }
+    else if (a === "photo") { showPhoto(el.dataset.src); }
+    else if (a === "ate") {
+      const k = el.dataset.id, on = !state.ate.includes(k);
+      state.ate = on ? [...state.ate, k] : state.ate.filter((x) => x !== k);
+      save("ate"); toast(on ? `「${DISHES.find((d) => d.id === k)?.name || ""}」に✓をつけました` : "✓を外しました"); keepRender();
+    }
     else if (a === "rate-q") { const v = +el.dataset.v; $("#cny").value = v; $("#jpy").value = Math.round(v * state.rate); }
     else if (a === "pin") { showPin(el.dataset.id); }
     else if (a === "random") { randomFind(); }

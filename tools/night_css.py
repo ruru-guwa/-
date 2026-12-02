@@ -15,7 +15,7 @@ docs/css/style.css の中で、色を直接書いたところ（#fff や #eaf1ff
   線    淡い線 → 暗い線
   影    黒っぽい影 → もっと濃く。淡い色の「厚み」の線 → 暗い色に
   赤    背景の var(--pri)・var(--red) → var(--pri-bg)（白い文字が読める濃い赤。文字の赤は明るい --pri のまま）
-入れないもの：グラデーション、地図の中（地図は夜は全体を反転させる）、
+入れないもの：グラデーション、地図の中（地図は夜は全体を反転させる）、写真を大きく見る画面（.photo-show。昼も夜も黒）、
   「タクシーに見せる」「お店で見せる」の全画面（相手が読むので、夜も白のまま）、上海の印
 """
 import colorsys
@@ -28,7 +28,7 @@ BEGIN = "/* ==== ナイトモード（自動で作った部分。tools/night_css
 END = "/* ==== ナイトモード（自動で作った部分）ここまで ==== */"
 
 # 置きかえない（そのままにする）ルール
-SKIP = re.compile(r"\.show|\.ts-|html\.night|:root|\.map-pin|-label|\.old-big|mapwrap svg|\.brand\.seal|\.say-btn")
+SKIP = re.compile(r"\.show|\.ts-|html\.night|:root|\.map-pin|-label|\.old-big|mapwrap svg|\.brand\.seal|\.say-btn|\.photo-show")
 
 KIND = {
     "background": "bg", "background-color": "bg", "--cs": "bg",

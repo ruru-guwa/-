@@ -1482,6 +1482,86 @@ button.db-btn { width: 100%; border: 0; text-align: left; cursor: pointer; }
 .dz-more.three a { flex-direction: column; gap: 1px; padding: 4px 2px; font-size: .74rem; line-height: 1.25; text-align: center; }
 .dz-more.three .ph { font-size: 17px; }
 
+/* ===== 上海の料理図鑑（#/dish。2026/12/3） =====
+   目安の3段階：安心＝翡翠／聞いてから＝琥珀／入りやすい＝朱。色は変数（--lc 文字・--ls 面）で、夜も変数で切りかわる。
+   目安の印・説明のカードは押せないので平ら。目次の行の入れ物（.card.menu）と「食べた」のボタンは押せるので浮かせる */
+.lv-ok { --lc: var(--jade); --ls: var(--jade-soft); }
+.lv-ask { --lc: var(--gold); --ls: var(--gold-soft); }
+.lv-ng { --lc: var(--pri); --ls: var(--pri-soft); }
+.lv { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 6px; background: var(--ls); color: var(--lc); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.lv .ph { font-size: 1.05rem; }
+.lv.sm { padding: 0; background: none; }
+.mrow.dish-row .mr-n { background: var(--ls); color: var(--lc); }
+.mrow.dish-row .mr-n .ph { font-size: 18px; }
+.lv-tag { color: var(--lc); font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.ate-tag { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 6px; background: var(--jade-soft); color: var(--jade); font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.lv-legend { display: grid; gap: 8px; padding: 12px 14px; }
+.lv-legend > div { display: flex; align-items: center; gap: 10px; font-size: .88rem; line-height: 1.5; }
+.lv-legend .lv { flex: 0 0 auto; min-width: 7.2em; }
+.lv-legend .tiny { margin: 2px 0 0; }
+.dish-seg { margin: 4px 0 2px; }
+.dish-seg a { padding: 6px 2px; font-size: .84rem; line-height: 1.3; white-space: nowrap; }
+.dish-seg a small { display: block; margin: 0; }
+.dish-marks { padding: 14px; }
+.dm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-weight: 700; line-height: 1.5; }
+.dm-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); }
+.dm-k { flex: 0 0 5.2em; color: var(--sub); font-size: .88rem; }
+.dm-row b { color: var(--lc); font-size: .95rem; }
+.dm-why { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: .92rem; line-height: 1.8; }
+.cta.dish-order { width: 100%; margin-top: 12px; min-height: 52px; }
+.ate-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; margin: 12px 0 16px; border: 1px solid var(--line2); border-radius: var(--radius); background: var(--card); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer;
+  box-shadow: var(--tap); transition: transform .06s ease, box-shadow .06s ease; }
+.ate-btn .ph { font-size: 22px; color: var(--faint); }
+.ate-btn.on { background: var(--jade-soft); color: var(--jade); border-color: var(--jade-soft); box-shadow: 0 3px 0 #a7d8c2, 0 6px 14px -6px rgba(0, 80, 40, .3); }
+.ate-btn.on .ph { color: var(--jade); }
+.ate-btn:active { transform: translateY(2px); box-shadow: var(--tap-on); }
+/* お店で見せる（料理）：数・お願いは大きく。下の切りかえは折り返して並べる */
+.show .ds-qty { margin-top: 4px; font-size: clamp(1.6rem, 8vw, 2.8rem); font-weight: 800; line-height: 1.3; color: #000; }
+.show .ds-ask { margin-top: 14px; padding-top: 12px; border-top: 2px dashed #d3d7e1; }
+.show .ds-ask .ts-line { font-size: clamp(1.1rem, 5vw, 1.7rem); }
+.show .ds-ctrl { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 14px; }
+.show .ds-ctrl .ts-mode { margin: 0; flex-wrap: wrap; justify-content: center; }
+
+/* ===== 中国で使うアプリの使い方（#/apps。2026/12/3） =====
+   便利ツールのいちばん上の横長のタイル（押せる）。運転手さんに送る文とコピーのボタン（押せる）。使い方のページのないアプリの説明（押せないので平ら） */
+.tool.wide { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center; min-height: 0; margin: 4px 0 4px; }
+.tool.wide .ic { grid-row: 1 / 3; width: 46px; height: 46px; font-size: 24px; }
+.tool.wide b { font-size: 1.02rem; }
+.app-msg { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card); }
+.app-msg p { margin: 0 0 10px; font-size: .92rem; line-height: 1.75; }
+.am-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.am-btns .btn, .btn.app-copy { min-height: 44px; padding: 8px 14px; font-size: .86rem; }
+.btn.app-copy { display: flex; width: 100%; margin: 0 0 10px; }
+.app-notes { padding: 4px 14px; }
+.an-row { padding: 12px 0; }
+.an-row + .an-row { border-top: 1px solid var(--line); }
+.an-who { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 6px; background: var(--surf); color: var(--sub); font-size: .72rem; font-weight: 700; vertical-align: 1px; }
+.an-row b { font-size: .95rem; }
+.an-row p { margin: 4px 0 0; color: var(--sub); font-size: .86rem; line-height: 1.7; }
+
+/* ===== 100年前の上海（#/old。2026/12/3） =====
+   写真のタイルは押せるので浮かせる。写真のページの説明は平ら。写真はタップで画面いっぱい（.photo-show。夜も黒） */
+.old-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.old-tile { position: relative; display: flex; flex-direction: column; min-width: 0; padding-bottom: 10px; border: 1px solid var(--line2); border-radius: var(--radius); background: var(--card); color: var(--ink); overflow: hidden;
+  box-shadow: var(--tap); transition: transform .06s ease, box-shadow .06s ease; }
+.old-tile:active { transform: translateY(2px); box-shadow: var(--tap-on); }
+.ot-img { display: block; aspect-ratio: 4 / 3; background: var(--surf); overflow: hidden; }
+.ot-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.old-tile b { padding: 8px 10px 0; font-size: .9rem; line-height: 1.4; }
+.old-tile small { padding: 2px 10px 0; color: var(--sub); font-size: .74rem; }
+.ot-read { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--jade); color: #fff; font-size: 15px; }
+.old-strip .old-tile { flex: 0 0 156px; }
+.old-fig { margin: 2px 0 0; }
+.old-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.old-fig img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--line2); background: var(--surf); }
+.old-fig figcaption { display: flex; justify-content: space-between; gap: 8px; margin: 6px 2px 0; color: var(--sub); font-size: .82rem; }
+.old-fig figcaption b { font-family: var(--num); color: var(--ink); }
+.old-lead { margin: 2px 2px 12px; line-height: 1.85; }
+.photo-show { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: calc(56px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom)); background: #000; }
+.photo-show img { display: block; max-width: 100%; max-height: calc(100% - 70px); object-fit: contain; }
+.photo-show .close { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 12px; background: rgba(255, 255, 255, .16); color: #fff; }
+.ps-hint { padding: 0 20px; color: #c9ccd3; font-size: .8rem; line-height: 1.6; text-align: center; }
+
 /* ================= ナイトモード（夜の画面。2026/11/29 りゅうさんの希望） =================
    <html> に .night がつくと夜の色になる（設定の「画面の色」：白／夜／スマホに合わせる。ホームの月のボタンでも切りかえ）。
    1) 色の変数を夜の色に  2) 色を直接書いたところは、下の「自動で作った部分」で暗い色に置きかえる（tools/night_css.py）
@@ -1677,6 +1757,7 @@ html.night .must-empty:not(.show *) { background: var(--card); }
 html.night .app-steps:not(.show *) { background: var(--card); }
 html.night .app-points:not(.show *) { background: var(--card); }
 html.night .app-words:not(.show *) { background: var(--card); }
+html.night .ate-btn.on:not(.show *) { box-shadow: 0 3px 0 #1f4735, 0 6px 14px -6px rgba(0, 0, 0, 0.66); }
 /* ==== ナイトモード（自動で作った部分）ここまで ==== */
 
 /* ナイトモード：自動ではうまくいかないところを手で直す（自動の上書きより後に置く） */

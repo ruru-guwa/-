@@ -1,7 +1,9 @@
 /* オフラインでも開けるように、しおりのファイルを端末に保存する */
-const CACHE = "sh2026-v49";
+const CACHE = "sh2026-v50";
 const FILES = [
-  "./", "./index.html", "./css/fonts.css", "./css/icons.css", "./fonts/phosphor/Phosphor.woff2", "./fonts/outfit-latin.woff2", "./css/style.css", "./js/data.js", "./js/finds.js", "./js/mapdata.js", "./js/disney.js", "./js/app.js", "./js/more.bin",
+  "./", "./index.html", "./css/fonts.css", "./css/icons.css", "./fonts/phosphor/Phosphor.woff2", "./fonts/outfit-latin.woff2", "./css/style.css", "./js/data.js", "./js/finds.js", "./js/mapdata.js", "./js/disney.js", "./js/dishes.js", "./js/oldphotos.js", "./js/apps.js", "./js/app.js", "./js/more.bin",
+  // 100年前の上海の写真（2026/12/3）。中国でもオフラインでも見られるように、最初に全部保存する
+  "./img/old/bund-north.jpg", "./img/old/s/bund-north.jpg", "./img/old/bund-river.jpg", "./img/old/s/bund-river.jpg", "./img/old/hsbc.jpg", "./img/old/s/hsbc.jpg", "./img/old/palace.jpg", "./img/old/s/palace.jpg", "./img/old/astor.jpg", "./img/old/s/astor.jpg", "./img/old/nanjing-west.jpg", "./img/old/s/nanjing-west.jpg", "./img/old/wingon.jpg", "./img/old/s/wingon.jpg", "./img/old/sincere.jpg", "./img/old/s/sincere.jpg", "./img/old/nanjing-night.jpg", "./img/old/s/nanjing-night.jpg", "./img/old/racecourse.jpg", "./img/old/s/racecourse.jpg", "./img/old/huxinting.jpg", "./img/old/s/huxinting.jpg", "./img/old/longhua.jpg", "./img/old/s/longhua.jpg",
   "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-180.png", "./icons/icon-512.png",
 ];
 
