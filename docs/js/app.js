@@ -17,7 +17,8 @@
     notes: store.get("notes", {}),
     favs: store.get("favs", []),
     hist: store.get("hist", []),
-    rate: store.get("rate", TRIP.defaultRate),
+    // 2026/12/3 にレートを24円に。前に保存した値（21.5など）も一度だけ24円に置きかえる（rateV）
+    rate: store.get("rateV", 0) >= 2 ? store.get("rate", TRIP.defaultRate) : TRIP.defaultRate,
     nowOverride: store.get("nowOverride", ""),
     quiz: store.get("quiz", {}),
     planMode: store.get("planMode", "choose"),
@@ -30,6 +31,7 @@
     last: store.get("last", null),      // 最後に読んだ章 { k: "s"|"a", id, i }（ホームの「つづきから読む」）
   };
   const save = (k) => store.set(k, state[k]);
+  if (store.get("rateV", 0) < 2) { save("rate"); store.set("rateV", 2); }
   if (state.nowOverride) { state.nowOverride = ""; save("nowOverride"); } // 試作のときの日時の仮設定を消す
 
   /* チェックリストの項目は、順番ではなく文章で覚える（項目を足してもチェックがずれない） */
@@ -176,7 +178,7 @@
 
   /* 値段：「〇〇元」のすぐ後ろに、だいたいの日本円を（約〇〇円）で足す（2026/11/26 りゅうさんの希望「全部()で」）。
      データはそのままで、画面に出す文字だけを書きかえる。レートは「為替の計算」で決めた値（state.rate）。
-     「1元 ≈ 21.5円」のようなレートの説明・「25元＝…」・すでに（約〜円）があるもの・data-noyen の中（為替の計算）は足さない。
+     「1元 ≈ 24円」のようなレートの説明・「25元＝…」・すでに（約〜円）があるもの・data-noyen の中（為替の計算）は足さない。
      「380・480・580・880元」は 380〜880元 として、「3〜5元」は範囲で、「2万元」は2万として計算する */
   const YUAN_RE = /(\d[\d,]*(?:\.\d+)?)((?:・\d[\d,]*(?:\.\d+)?)*)(?:\s*(?:[〜～~\-－–]|から)\s*(\d[\d,]*(?:\.\d+)?))?\s*(万)?元(?![旦朝代年号素宵])(?![\s　]*(?:[≈≒＝=]|[（(]約))/g;
   const yenText = (y) => (y <= 0 ? "0" : y >= 100000 ? `${Math.round(y / 10000).toLocaleString("ja-JP")}万` : (y < 1000 ? Math.max(10, Math.round(y / 10) * 10) : Math.round(y / 100) * 100).toLocaleString("ja-JP"));
