@@ -1,5 +1,5 @@
 /* オフラインでも開けるように、しおりのファイルを端末に保存する */
-const CACHE = "sh2026-v50";
+const CACHE = "sh2026-v51";
 const FILES = [
   "./", "./index.html", "./css/fonts.css", "./css/icons.css", "./fonts/phosphor/Phosphor.woff2", "./fonts/outfit-latin.woff2", "./css/style.css", "./js/data.js", "./js/finds.js", "./js/mapdata.js", "./js/disney.js", "./js/dishes.js", "./js/oldphotos.js", "./js/apps.js", "./js/app.js", "./js/more.bin",
   // 100年前の上海の写真（2026/12/3）。中国でもオフラインでも見られるように、最初に全部保存する

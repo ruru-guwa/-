@@ -2003,7 +2003,7 @@
     const sec = (b) => `<section class="card"><h3>${esc(b.h)}</h3>${(b.p || []).map((t) => `<p>${esc(t)}</p>`).join("")}${b.list ? `<ul>${b.list.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}</section>`;
     const far = P ? howFar(P) : "";
     const basics = P ? `<table class="kv"><tr><th>住所</th><td>${esc(P.addr || "—")}</td></tr>${far ? `<tr><th>ホテルから</th><td>${far.replace(/^ホテルから/, "")}（目安）</td></tr>` : ""}${P.hours ? `<tr><th>営業時間</th><td>${esc(P.hours)}</td></tr>` : ""}</table>` : "";
-    const src = it.src?.length ? `<ul class="lk-src">${it.src.map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a></li>`).join("")}</ul><div class="tiny">2026/12/2 に確かめました。</div>` : "";
+    const src = it.src?.length ? `<ul class="lk-src">${it.src.map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a></li>`).join("")}</ul><div class="tiny">${esc(it.checked || "2026/12/2")} に確かめました。</div>` : "";
     return {
       title: D.title, actions: "",
       html: `${crumb(home, "目次", `${i + 1} / ${n}`)}
