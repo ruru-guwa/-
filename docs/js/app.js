@@ -415,6 +415,8 @@
   /* ---------------- ホーム：1画面完結のダッシュボード（案A・2026/11/25） ----------------
      スクロールなしの1画面に、どの機能へも1タップで行ける入口だけを並べる。見本：design/案A-ホーム.html */
   const stripTag = (t) => t.replace(/^【[^】]*】/, "");
+  // 準備の項目の短い名前：「題：やり方」の題と、その見出しの期限（2026/12/4）。ホームの「未完了」と、準備・持ち物の入口の「つぎ」に出す
+  const prepTitle = (it) => { const g = (CHECKLISTS.prep.groups || []).find((x) => x.items.includes(it)); return stripTag(it).split("：")[0] + (g?.due ? `（${g.due}）` : ""); };
   // Tips：ホームを開いている間、8秒ごとに次の豆知識へ切りかえる（2026/11/26 りゅうさんの希望「1日1個ではなく、さまざまなものに」）。
   // 順番はアプリを開くたびにまぜる。ほかの画面へ行って戻ると、つぎの豆知識から
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -430,7 +432,7 @@
     let alert = "";
     if (ph === "before") {
       const next = CHECKLISTS.prep.items.find((it) => !isChecked("prep", it));
-      alert = next ? `<a class="ds-alert" href="#/tools/check/prep"><i class="ph ph-warning-circle"></i><span>未完了：${esc(stripTag(next))}</span><i class="ph ph-caret-right"></i></a>`
+      alert = next ? `<a class="ds-alert" href="#/tools/check/prep"><i class="ph ph-warning-circle"></i><span>未完了：${esc(prepTitle(next))}</span><i class="ph ph-caret-right"></i></a>`
         : `<a class="ds-alert ok" href="#/tools/check"><i class="ph ph-check-circle"></i><span>出発前の準備は全部できました</span><i class="ph ph-caret-right"></i></a>`;
     } else if (ph === "during") {
       const di = PLAN.findIndex((d) => d.date === sh.date), day = PLAN[di];
@@ -746,7 +748,7 @@
       const cur = [...D.plan].reverse().find((p) => /^\d+:\d+$/.test(p.time) && toMin(p.time) <= sh.min);
       alert = bar("now", "#/disney/plan", "clock", cur ? `いま：${cur.title}（${cur.time}〜）` : "今日はディズニーの日。1日の流れを見る");
     } else if (sh.date > D.date) alert = bar("now", "#/disney/only", "heart", "楽しかった1日を、思い出に");
-    else if (left.length) alert = bar("", "#/disney/prep", "warning-circle", `未完了：${stripTag(left[0].t)}`);
+    else if (left.length) alert = bar("", "#/disney/prep", "warning-circle", `未完了：${CHECKLISTS.prep.items.includes(left[0].t) ? prepTitle(left[0].t) : stripTag(left[0].t)}`);
     else if (!groups.length) alert = bar("", "#/disney/rides", "users-three", "つぎ：乗りたい乗り物を4人で選ぶ");
     else alert = bar("ok", "#/disney/plan", "check-circle", "準備はできました。当日の流れを見ておく");
 
@@ -1717,7 +1719,7 @@
       }
       return {
         title: "準備・持ち物",
-        html: `<div class="card menu">${lists.map(([k, l]) => { const d = doneOf(k, l); const next = l.items.find((it) => !isChecked(k, it)); return mrow({ href: `#/tools/check/${k}`, icon: k === "prep" ? "calendar-check" : "suitcase", title: l.title, sub: next ? `つぎ：${next}` : "全部できました", read: !next, meta: `${d}/${l.items.length}` }); }).join("")}</div>
+        html: `<div class="card menu">${lists.map(([k, l]) => { const d = doneOf(k, l); const next = l.items.find((it) => !isChecked(k, it)); return mrow({ href: `#/tools/check/${k}`, icon: k === "prep" ? "calendar-check" : "suitcase", title: l.title, sub: next ? `つぎ：${k === "prep" ? prepTitle(next) : next}` : "全部できました", read: !next, meta: `${d}/${l.items.length}` }); }).join("")}</div>
         <a class="cta alt" href="#/disney/prep"><i class="ph ph-castle-turret"></i><span><b>ディズニーの準備</b><br>チケット・アプリ・当日の持ち物</span><i class="ph ph-caret-right"></i></a>`,
       };
     },
